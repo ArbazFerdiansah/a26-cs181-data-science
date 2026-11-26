@@ -1,0 +1,8 @@
+id_panen,tanggal_panen,periode,jumlah_ekor,berat_kg,metode_panen,sumber_data
+PN001,2026-02-19,2026-02,94,20.264,bertahap,dummy
+PN002,2026-02-25,2026-02,44,9.513,bertahap,dummy
+PN003,2026-02-28,2026-02,205,43.408,bertahap,dummy
+PN004,2026-06-01,2026-06,66,15.282,bertahap,dummy
+PN005,2026-06-06,2026-06,109,25.131,bertahap,dummy
+PN006,2026-06-15,2026-06,74,17.05,bertahap,dummy
+PN007,2026-06-20,2026-06,85,19.157,bertahap,dummy
