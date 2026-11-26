@@ -222,5 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Data Raw
-data/raw/
+# Foto/scan catatan buku UMKM (disimpan di Google Drive tim, bukan di repo)
+*.pdf
+*.jpg
+*.jpeg

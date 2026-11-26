@@ -1,0 +1,73 @@
+id,halaman_pdf,baris_di_halaman,periode_catatan,keterangan_waktu,blok,jumlah_ekor,berat_kg,total_harga_rp,total_berjalan_tertulis_rp,catatan_di_buku,status_baca,alasan_dicek
+1,1,1,2026-02,"Awal puasa, 19 Februari 2026",F1,19,5.01,199000,199000,,jelas,"Berat tertulis '5.0100'; dibaca 5,010 kg"
+2,1,2,2026-02,"Awal puasa, 19 Februari 2026",F1,3,0.655,25000,224000,,jelas,
+3,1,3,2026-02,"Awal puasa, 19 Februari 2026",F1,14,3.0,124000,348000,,jelas,
+4,1,4,2026-02,"Awal puasa, 19 Februari 2026",F1,4,1.0,39000,387000,,jelas,
+5,1,5,2026-02,"Awal puasa, 19 Februari 2026",F1,5,1.0,39000,426000,,jelas,
+6,1,6,2026-02,"Awal puasa, 19 Februari 2026",F1,10,2.01,78000,504000,,jelas,Jumlah ekor ditimpa coretan
+7,1,7,2026-02,"Awal puasa, 19 Februari 2026",F1,3,0.6,23000,527000,,jelas,Angka berat ditimpa coretan
+8,1,8,2026-02,"Awal puasa, 19 Februari 2026",F1,4,1.0,40000,567000,,jelas,
+9,1,9,2026-02,"Awal puasa, 19 Februari 2026",F1,5,1.0,45000,612000,,jelas,
+10,1,10,2026-02,"Awal puasa, 19 Februari 2026",F1,9,2.08,81000,693000,,jelas,"Angka berat ditimpa; dibaca 2,080"
+11,1,11,2026-02,"Awal puasa, 19 Februari 2026",F1,5,1.15,46000,739000,,jelas,"Angka berat ditimpa; dibaca 1,150"
+12,1,12,2026-02,"Awal puasa, 19 Februari 2026",F1,10,1.5,60000,799000,,jelas,
+13,1,13,2026-02,"Awal puasa, 19 Februari 2026",F1,,,40000,839000,,jelas,Jumlah ekor dan berat kosong
+14,1,14,2026-02,"Awal puasa, 19 Februari 2026",F1,23,5.0,200000,1039000,,jelas,
+15,1,15,2026-02,"Awal puasa, 19 Februari 2026",F1,20,4.2,168000,1207000,,jelas,
+16,1,16,2026-02,"Awal puasa, 19 Februari 2026",F1,4,1.0,40000,1247000,,jelas,
+17,1,17,2026-02,"Awal puasa, 19 Februari 2026",F1,5,1.2,48000,1295000,,jelas,
+18,2,1,2026-02,Februari 2026,F2a,37,6.8,325000,325000,Ekor tertulis '35+2',jelas,total berjalan 325.000 tidak cocok dengan Rp323.000
+19,2,2,2026-02,Februari 2026,F2a,4,1.0,43000,368000,,jelas,
+20,2,3,2026-02,Februari 2026,F2a,10,2.085,83000,451000,,jelas,
+21,2,4,2026-02,Februari 2026,F2a,25,5.6,225000,676000,,jelas,
+22,2,5,2026-02,Februari 2026,F2a,23,4.8,192000,868000,Ekor tertulis '3+20',jelas,
+23,2,6,2026-02,Februari 2026,F2a,,,60000,928000,,jelas,Jumlah ekor dan berat kosong
+24,2,7,2026-02,Februari 2026,F2a,30,7.995,319000,1247000,,jelas,
+25,2,8,2026-02,Februari 2026,F2b,25,5.0,205000,,,jelas,
+26,2,9,2026-02,Februari 2026,F2b,6,1.0,50000,,,jelas,
+27,2,10,2026-02,Februari 2026,F2c,8,1.5,67000,,,jelas,
+28,2,11,2026-02,Februari 2026,F2c,5,1.0,40000,,,jelas,
+29,2,12,2026-02,Februari 2026,F2c,11,2.0,87000,,,jelas,
+30,2,13,2026-02,Februari 2026,F2d,16,3.0,124000,,,jelas,
+31,4,1,2026-06,Juni 2026,J1,21,5.09,229000,,,jelas,
+32,4,2,2026-06,Juni 2026,J1,12,3.05,137000,366000,,jelas,
+33,4,3,2026-06,Juni 2026,J1,6,1.5,68000,434000,,jelas,
+34,4,4,2026-06,Juni 2026,J1,26,5.04,227000,661000,,jelas,
+35,4,5,2026-06,Juni 2026,J1,7,2.1,95000,756000,,jelas,"Angka berat ditimpa; dibaca 2,100"
+36,4,6,2026-06,Juni 2026,J1,4,1.01,45000,801000,,jelas,
+37,4,7,2026-06,Juni 2026,J1,16,4.0,181000,982000,,jelas,
+38,4,8,2026-06,Juni 2026,J1,17,4.09,184000,1166000,,jelas,
+39,4,9,2026-06,Juni 2026,J1,3,1.06,51000,1217000,,jelas,
+40,4,10,2026-06,Juni 2026,J1,2,,23000,1240000,,jelas,Berat kosong
+41,4,11,2026-06,Juni 2026,J1,8,2.0,90000,1330000,,jelas,
+42,4,12,2026-06,Juni 2026,J1,1,0.31,17000,1347000,,jelas,
+43,4,13,2026-06,Juni 2026,J1,6,1.52,69000,1416000,,jelas,
+44,4,14,2026-06,Juni 2026,J1,4,1.0,45000,1461000,,jelas,
+45,4,15,2026-06,Juni 2026,J1,20,4.7,214000,1675000,Tulisan di kanan 'habis',jelas,"Angka berat ditimpa; dibaca 4,700"
+46,4,16,2026-06,Juni 2026,J1,7,2.04,92000,1767000,,jelas,"Angka berat ditimpa; dibaca 2,040"
+47,4,17,2026-06,Juni 2026,J1,4,1.23,55000,1822000,,jelas,
+48,5,1,2026-06,Juni 2026,J2,3,0.63,28000,,,jelas,
+49,5,2,2026-06,Juni 2026,J2,4,1.35,61000,,,jelas,
+50,5,3,2026-06,Juni 2026,J2,8,2.0,93000,,,jelas,
+51,5,4,2026-06,Juni 2026,J2,3,1.0,52000,,,jelas,
+52,5,5,2026-06,Juni 2026,J2,4,,46000,,,jelas,Berat kosong
+53,5,6,2026-06,Juni 2026,J2,4,1.0,51000,,,jelas,
+54,5,7,2026-06,Juni 2026,J2,19,6.5,292000,,,jelas,"Angka berat ditimpa; dibaca 6,500"
+55,5,8,2026-06,Juni 2026,J2,5,1.0,47000,,,jelas,
+56,5,9,2026-06,Juni 2026,J2,4,,59000,,Tulisan di kanan 'habis',jelas,Berat kosong
+57,5,10,2026-06,Juni 2026,J2,23,6.0,270000,,,jelas,
+58,5,11,2026-06,Juni 2026,J2,3,,26000,,,jelas,Berat kosong
+59,5,12,2026-06,Juni 2026,J2,3,,44000,,Tulisan di kanan 'habis',jelas,Berat kosong
+60,6,1,2026-06,Juni 2026,J3a,8,2.0,110000,,,jelas,
+61,6,2,2026-06,Juni 2026,J3a,5,,46000,,,jelas,Berat kosong
+62,6,3,2026-06,Juni 2026,J3a,7,2.0,100000,,,jelas,
+63,6,4,2026-06,Juni 2026,J3a,15,4.0,215000,,Tulisan di kanan '- 15.000' ,jelas,Tulisan di kanan '- 15.000' (potongan harga)
+64,6,5,2026-06,Juni 2026,J3a,3,1.0,52000,,,jelas,
+65,6,6,2026-06,Juni 2026,J3a,10,2.0,100000,,,jelas,
+66,6,7,2026-06,Juni 2026,J3a,10,2.0,100000,,,jelas,
+67,6,8,2026-06,Juni 2026,J3b,3,1.0,48000,,,jelas,
+68,6,9,2026-06,Juni 2026,J3b,6,,,,Ekor tertulis '5+1',jelas,Berat dan Rp kosong
+69,6,10,2026-06,Juni 2026,J3b,8,,97000,,,jelas,Berat kosong
+70,6,11,2026-06,Juni 2026,J3b,3,1.0,55000,,,jelas,
+71,6,12,2026-06,Juni 2026,J3b,1,0.4,19000,,,jelas,
+72,6,13,2026-06,Juni 2026,J3b,8,2.0,94000,,,jelas,

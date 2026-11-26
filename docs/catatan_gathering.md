@@ -11,6 +11,8 @@
 
 UMKM: Gurami Konsumsi Mang Ujang, Kabupaten Jombang, Jawa Timur. Ikan dijual per kg.
 
+**Izin penggunaan data:** pihak UMKM bersedia memberikan data acuan dan menyatakan tidak ada kendala terkait privasi data (ketentuan penggunaan data pada dokumen Interview dan Use Case UMKM). Data hasil ketik ulang disimpan di repositori; foto catatan buku hanya disimpan di Google Drive tim.
+
 ## 2. Ketersediaan data per tabel
 
 | Tabel | Kolom tersedia | Kolom tidak tersedia | Sumber |

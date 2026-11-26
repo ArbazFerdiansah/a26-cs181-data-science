@@ -44,7 +44,7 @@ Disetujui tim. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisni
 
 Struktur kolom tiap dataset ada di [`docs/kamus_data.md`](docs/kamus_data.md). Proses dan keputusan pengumpulan data ada di [`docs/catatan_gathering.md`](docs/catatan_gathering.md).
 
-Data mentah (`data/raw/`) dan foto catatan buku **tidak diunggah** ke repositori.
+Data hasil ketik ulang (`data/raw/`) disertakan di repositori karena UMKM menyatakan bersedia memberikan data dan tidak ada kendala terkait privasi data (ketentuan penggunaan data pada dokumen Interview dan Use Case UMKM). Data ini tidak memuat identitas pelanggan. Foto catatan buku **tidak diunggah**; foto disimpan di Google Drive tim.
 
 ## 4. Langkah Data Wrangling
 *(akan dilengkapi: gathering, assessing, cleaning)*
@@ -60,7 +60,7 @@ pip install -r requirements.txt
 
 python src/gathering.py          # menyusun dataset asli dari data mentah
 python src/buat_dummy.py         # membuat data dummy panen dan stok
-jupyter notebook notebooks/analisis_data.ipynb
+jupyter notebook "notebooks/Capstone Project Asah 2026.ipynb"
 ```
 
 ## 7. Hasil Pengujian
@@ -68,7 +68,7 @@ jupyter notebook notebooks/analisis_data.ipynb
 
 ## 8. Struktur Folder
 ```
-data/raw/        data mentah dan dataset asli (tidak di-push)
+data/raw/        data mentah hasil ketik ulang dan dataset asli
 data/dummy/      data dummy berlabel
 data/processed/  dataset bersih dan hasil analisis untuk FS/AE
 data/external/   data pembanding dari sumber publik
