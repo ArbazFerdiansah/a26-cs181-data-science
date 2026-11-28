@@ -16,7 +16,7 @@ Berdasarkan wawancara dengan UMKM, pencatatan manual ini menimbulkan beberapa ma
 
 ### Peran data dalam solusi
 Tim Data Science mengubah catatan buku menjadi data yang terstruktur dan dapat dianalisis:
-1. **Mengumpulkan dan membersihkan data** dari catatan buku UMKM, dilengkapi data dummy berlabel untuk data yang tidak dicatat UMKM (panen dan stok).
+1. **Mengumpulkan dan membersihkan data** dari catatan buku UMKM, dilengkapi data sintetis berlabel untuk data yang tidak dicatat UMKM (panen dan stok).
 2. **Menganalisis inventaris dan penjualan**, termasuk rekapitulasi transaksi, pendapatan, harga per kg, dan perbandingan antarperiode, untuk menjawab pertanyaan bisnis.
 3. **Menyediakan data** berupa dataset bersih dan hasil analisis untuk dashboard yang dikembangkan tim Full Stack, serta data produk untuk chatbot yang dikembangkan tim AI Engineer.
 4. **Menyajikan temuan** dalam bahasa yang mudah dipahami pemilik UMKM sebagai bahan pertimbangan, misalnya dalam menyiapkan stok menjelang periode ramai.
@@ -24,7 +24,7 @@ Tim Data Science mengubah catatan buku menjadi data yang terstruktur dan dapat d
 ### Keterbatasan data
 - Data asli hanya tersedia untuk **dua periode**: Februari 2026 dan Juni 2026.
 - Buku **tidak mencantumkan tanggal per transaksi**, sehingga analisis dilakukan per periode (bulan).
-- UMKM **tidak mencatat panen dan stok**, sehingga analisis inventaris memakai **data dummy berlabel**. Cara pembuatannya dijelaskan di bagian Sumber Data.
+- UMKM **tidak mencatat panen dan stok**, sehingga analisis inventaris memakai **data sintetis berlabel**. Cara pembuatannya dijelaskan di bagian Sumber Data.
 
 ## 2. Pertanyaan Bisnis
 Disetujui tim. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisnis.md`](docs/pertanyaan_bisnis.md).
@@ -33,14 +33,16 @@ Disetujui tim. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisni
 2. **P2 – Harga:** Berapa rata-rata dan rentang harga per kg pada setiap periode, dan seberapa banyak transaksi yang harganya jauh di atas atau di bawah harga umum?
 3. **P3 – Tren penjualan:** Bagaimana perubahan jumlah transaksi, berat terjual, uang masuk, dan harga per kg dari Februari 2026 ke Juni 2026?
 4. **P4 – Pola pembelian:** Berapa berat pembelian per transaksi yang paling sering, dan berapa rata-rata ukuran ikan terjual (ekor per kg) pada setiap periode dibandingkan ukuran jual yang disebutkan UMKM (3–4 ekor/kg)?
-5. **P5 – Inventaris:** Berapa perkiraan stok ikan (ekor dan kg) sebelum dan sesudah setiap periode penjualan, dan pada titik mana stok habis? *(dijawab dengan data dummy berlabel)*
+5. **P5 – Inventaris:** Berapa perkiraan stok ikan (ekor dan kg) sebelum dan sesudah setiap periode penjualan, dan pada titik mana stok habis? *(dijawab dengan data sintetis berlabel)*
 
 ## 3. Sumber Data
 | Dataset | Sumber | Label |
 |---|---|---|
 | `penjualan_asli.csv` | Catatan buku penjualan UMKM (Februari dan Juni 2026), diketik ulang dan dicek dua orang | asli |
 | `produk_asli.csv` | Jawaban tertulis UMKM (16 November 2026) | asli |
-| `panen_dummy.csv`, `stok_dummy.csv` | Dibuat tim DS (`src/buat_dummy.py`) berdasarkan penjualan asli, jawaban UMKM, dan acuan budidaya gurami. Parameter masih sementara | dummy |
+| Data panen dan stok (`data/sintetis/`) | Dibuat tim DS setelah analisis P1–P4, berdasarkan pola data asli, jawaban UMKM (27 Nov 2026: 5 kolam budidaya panen bergiliran), dan acuan budidaya gurami. Skrip `src/buat_sintetis.py` sedang ditulis ulang | sintetis |
+
+Data sintetis (disebut data dummy di checklist dan playbook) dibuat berdasarkan pola data asli, jawaban UMKM, dan acuan budidaya gurami, diberi label sumber_data = sintetis.
 
 Struktur kolom tiap dataset ada di [`docs/kamus_data.md`](docs/kamus_data.md). Proses dan keputusan pengumpulan data ada di [`docs/catatan_gathering.md`](docs/catatan_gathering.md).
 
@@ -59,7 +61,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python src/gathering.py          # menyusun dataset asli dari data mentah
-python src/buat_dummy.py         # membuat data dummy panen dan stok
+# python src/buat_sintetis.py   # data sintetis panen dan stok (skrip sedang ditulis ulang)
 jupyter notebook "notebooks/Capstone Project Asah 2026.ipynb"
 ```
 
@@ -69,11 +71,11 @@ jupyter notebook "notebooks/Capstone Project Asah 2026.ipynb"
 ## 8. Struktur Folder
 ```
 data/raw/        data mentah hasil ketik ulang dan dataset asli
-data/dummy/      data dummy berlabel
+data/sintetis/   data sintetis berlabel
 data/processed/  dataset bersih dan hasil analisis untuk FS/AE
 data/external/   data pembanding dari sumber publik
 docs/            kamus data, catatan gathering, pertanyaan bisnis
 notebooks/       notebook analisis
-src/             skrip gathering, pembuatan dummy, dan cleaning
+src/             skrip gathering, pembuatan data sintetis, dan cleaning
 tests/           unit test
 ```

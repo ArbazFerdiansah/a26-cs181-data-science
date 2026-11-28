@@ -11,7 +11,7 @@
 | Tanggal | `YYYY-MM-DD`; periode bulanan `YYYY-MM` |
 | Nilai kosong | Sel kosong = **tidak tercatat di sumber**, bukan nol |
 | Nama kolom | huruf kecil, kata dipisah garis bawah, satuan sebagai akhiran (`_kg`, `_rp`) |
-| Label sumber | Setiap tabel punya kolom `sumber_data` berisi `asli` atau `dummy` |
+| Label sumber | Setiap tabel punya kolom `sumber_data` berisi `asli` atau `sintetis` |
 
 ## 2. Tabel `penjualan` (`penjualan_asli.csv`)
 Satu baris = satu transaksi penjualan dari buku UMKM.
@@ -25,7 +25,7 @@ Satu baris = satu transaksi penjualan dari buku UMKM.
 | `uang_masuk_rp` | bilangan bulat | Rupiah | `199000` | Uang yang diterima, sudah dikurangi potongan harga jika ada |
 | `harga_per_kg_rp` | bilangan bulat | Rp/kg | – | Kosong di data asli (tidak dicatat). Dihitung saat cleaning sebagai `uang_masuk_rp ÷ berat_kg` |
 | `cara_pengambilan` | teks | – | – | `lokasi`, `cod`, atau `antar`. Kosong di data asli (tidak dicatat) |
-| `sumber_data` | teks | – | `asli` | `asli` atau `dummy` |
+| `sumber_data` | teks | – | `asli` | `asli` atau `sintetis` |
 | `ref_sumber` | teks | – | `buku hal. 1 baris 1` | Rujukan ke halaman dan baris buku |
 
 ## 3. Tabel `produk` (`produk_asli.csv`)
@@ -40,24 +40,24 @@ Satu baris = informasi produk gurami konsumsi saat ini.
 | `harga_musim_ramai_max_rp` | bilangan bulat | Rp/kg | `50000` | Perkiraan harga saat musim ramai (batas atas) |
 | `waktu_tersedia` | teks | – | `menjelang hari-hari istimewa …` | Waktu ikan biasanya tersedia untuk dijual |
 | `tanggal_update` | tanggal | `YYYY-MM-DD` | `2026-11-16` | Tanggal informasi diberikan UMKM |
-| `sumber_data` | teks | – | `asli` | `asli` atau `dummy` |
+| `sumber_data` | teks | – | `asli` | `asli` atau `sintetis` |
 | `ref_sumber` | teks | – | `jawaban UMKM …` | Asal informasi |
 
-## 4. Tabel `panen` (`panen_dummy.csv`)
-Satu baris = satu kegiatan panen. **Seluruhnya data dummy berlabel**, karena UMKM tidak mencatat panen.
+## 4. Tabel `panen` (data sintetis, `data/sintetis/`, belum dibuat ulang)
+Satu baris = satu kegiatan panen. **Seluruhnya data sintetis berlabel**, karena UMKM tidak mencatat panen.
 
 | Kolom | Tipe | Satuan | Keterangan |
 |---|---|---|---|
 | `id_panen` | teks | – | ID unik, contoh `PN001` |
-| `tanggal_panen` | tanggal | `YYYY-MM-DD` | Tanggal panen (dummy) |
+| `tanggal_panen` | tanggal | `YYYY-MM-DD` | Tanggal panen (sintetis) |
 | `periode` | teks | `YYYY-MM` | Bulan panen, untuk digabung dengan penjualan |
 | `jumlah_ekor` | bilangan bulat | ekor | Jumlah ikan dipanen |
 | `berat_kg` | desimal | kg | Total berat ikan dipanen |
 | `metode_panen` | teks | – | `sekaligus` atau `bertahap` |
-| `sumber_data` | teks | – | Selalu `dummy` |
+| `sumber_data` | teks | – | Selalu `sintetis` |
 
-## 5. Tabel `stok` (`stok_dummy.csv`)
-Satu baris = satu pengecekan stok kolam. **Seluruhnya data dummy berlabel.**
+## 5. Tabel `stok` (data sintetis, `data/sintetis/`, belum dibuat ulang)
+Satu baris = satu pengecekan stok kolam. **Seluruhnya data sintetis berlabel.**
 
 | Kolom | Tipe | Satuan | Keterangan |
 |---|---|---|---|
@@ -66,8 +66,8 @@ Satu baris = satu pengecekan stok kolam. **Seluruhnya data dummy berlabel.**
 | `periode` | teks | `YYYY-MM` | Bulan pengecekan |
 | `sisa_ekor` | bilangan bulat | ekor | Perkiraan jumlah ikan di kolam |
 | `sisa_kg` | desimal | kg | Perkiraan berat ikan di kolam |
-| `sumber_data` | teks | – | Selalu `dummy` |
+| `sumber_data` | teks | – | Selalu `sintetis` |
 
-**Dasar data dummy panen dan stok:** jawaban UMKM (panen bertahap, stok dicek ±2 bulan sekali, ukuran jual 3–4 ekor/kg), data penjualan asli di buku (stok harus cukup menutup penjualan; tulisan "habis" sebagai titik stok habis), dan acuan budidaya gurami dari SNI 01-7241-2006 serta standar DKP Provinsi Jawa Timur. Rincian parameter dan cara pembuatannya ada di `docs/catatan_gathering.md`.
+**Dasar data sintetis panen dan stok:** jawaban UMKM (panen bertahap, stok dicek ±2 bulan sekali, ukuran jual 3–4 ekor/kg), data penjualan asli di buku (stok harus cukup menutup penjualan; tulisan "habis" sebagai titik stok habis), dan acuan budidaya gurami dari SNI 01-7241-2006 serta standar DKP Provinsi Jawa Timur. Rincian parameter dan cara pembuatannya ada di `docs/catatan_gathering.md`.
 
 Kolom tabel panen dan stok dapat berubah setelah UMKM menjawab pertanyaan tentang jumlah kolam dan frekuensi panen.
