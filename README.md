@@ -27,20 +27,23 @@ Tim Data Science mengubah catatan buku menjadi data yang terstruktur dan dapat d
 - UMKM **tidak mencatat panen dan stok**, sehingga analisis inventaris memakai **data sintetis berlabel**. Cara pembuatannya dijelaskan di bagian Sumber Data.
 
 ## 2. Pertanyaan Bisnis
-Disetujui tim. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisnis.md`](docs/pertanyaan_bisnis.md).
+Disetujui tim (25 Nov 2026), direvisi 28 Nov 2026 sesuai jawaban UMKM 27 Nov, Project Plan, dan Use Case. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisnis.md`](docs/pertanyaan_bisnis.md).
 
-1. **P1 – Penjualan dan rekapitulasi:** Berapa jumlah transaksi, total ikan terjual (ekor dan kg), dan total uang masuk UMKM pada periode Februari 2026 dan Juni 2026, serta berapa rata-ratanya per transaksi?
-2. **P2 – Harga:** Berapa rata-rata dan rentang harga per kg pada setiap periode, dan seberapa banyak transaksi yang harganya jauh di atas atau di bawah harga umum?
-3. **P3 – Tren penjualan:** Bagaimana perubahan jumlah transaksi, berat terjual, uang masuk, dan harga per kg dari Februari 2026 ke Juni 2026?
-4. **P4 – Pola pembelian:** Berapa berat pembelian per transaksi yang paling sering, dan berapa rata-rata ukuran ikan terjual (ekor per kg) pada setiap periode dibandingkan ukuran jual yang disebutkan UMKM (3–4 ekor/kg)?
-5. **P5 – Inventaris:** Berapa perkiraan stok ikan (ekor dan kg) sebelum dan sesudah setiap periode penjualan, dan pada titik mana stok habis? *(dijawab dengan data sintetis berlabel)*
+1. **P1 – Penjualan dan rekapitulasi:** Berapa jumlah transaksi, total ikan terjual (ekor dan kg), dan total uang masuk pada Februari 2026 dan Juni 2026, serta rata-ratanya per transaksi?
+2. **P2 – Harga:** Berapa rata-rata, median, dan rentang harga per kg di setiap periode, berapa transaksi yang harganya jauh dari harga umum (median) periodenya, dan bagaimana posisinya terhadap harga pasar gurami di Jawa Timur?
+3. **P3 – Perbandingan antarperiode:** Bagaimana perubahan jumlah transaksi, ekor, kg, uang masuk, dan harga per kg dari Februari 2026 (awal Ramadan, ±1 bulan sebelum Idul Fitri) ke Juni 2026?
+4. **P4 – Pola pembelian:** Berapa berat pembelian per transaksi yang paling sering, dan berapa ukuran ikan terjual (ekor per kg) di setiap periode dibandingkan ukuran yang disebutkan UMKM (3–4 ekor/kg)?
+5. **P5 – Inventaris (stok siap jual):** Bagaimana stok siap jual di kolam penjualan (ekor dan kg) berubah akibat transaksi penjualan Februari dan Juni 2026, dari ikan masuk hasil panen sampai stok habis setelah Juni? *(simulasi dengan data sintetis berlabel)*
+6. **P6 – Kualitas pencatatan:** Seberapa lengkap dan akurat pencatatan penjualan di buku: berapa transaksi yang datanya tidak lengkap, berapa selisih subtotal tulisan pemilik dengan jumlah sebenarnya, dan informasi apa yang tidak tercatat?
+
+P1–P4 dan P6 dijawab dengan data asli. P5 adalah simulasi dengan data sintetis berlabel.
 
 ## 3. Sumber Data
 | Dataset | Sumber | Label |
 |---|---|---|
 | `penjualan_asli.csv` | Catatan buku penjualan UMKM (Februari dan Juni 2026), diketik ulang dan dicek dua orang | asli |
 | `produk_asli.csv` | Jawaban tertulis UMKM (16 November 2026) | asli |
-| Data panen dan stok (`data/sintetis/`) | Dibuat tim DS setelah analisis P1–P4, berdasarkan pola data asli, jawaban UMKM (27 Nov 2026: 5 kolam budidaya panen bergiliran), dan acuan budidaya gurami. Skrip `src/buat_sintetis.py` sedang ditulis ulang | sintetis |
+| Data panen dan stok (`data/sintetis/`) | Dibuat tim DS setelah analisis data asli (P1–P4 dan P6), berdasarkan pola data asli, jawaban UMKM (27 Nov 2026: 5 kolam budidaya panen bergiliran, stok = kolam penjualan), dan acuan budidaya gurami. Dipakai untuk simulasi stok siap jual (P5). Skrip `src/buat_sintetis.py` sedang ditulis ulang | sintetis |
 
 Data sintetis (disebut data dummy di checklist dan playbook) dibuat berdasarkan pola data asli, jawaban UMKM, dan acuan budidaya gurami, diberi label sumber_data = sintetis.
 

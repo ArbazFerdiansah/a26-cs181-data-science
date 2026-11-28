@@ -1,6 +1,6 @@
 # Catatan Gathering Data – Data Science A26-CS181
 
-> Status: draf. Data sintetis panen/stok versi lama (**parameter sementara**, bagian 7) sudah dihapus dan akan dibuat ulang setelah analisis P1–P4; UMKM sudah menjawab kelima pertanyaan pada 27 Nov 2026 (bagian 8, termasuk revisi nomor 1); catatan A sudah dikonfirmasi; catatan B sebagian.
+> Status: draf. Data sintetis panen/stok versi lama (**parameter sementara**, bagian 7) sudah dihapus dan akan dibuat ulang setelah analisis data asli (P1–P4 dan P6); UMKM sudah menjawab kelima pertanyaan pada 27 Nov 2026 (bagian 8, termasuk revisi nomor 1); catatan A sudah dikonfirmasi; catatan B sebagian.
 
 ## 1. Sumber data
 
@@ -28,7 +28,7 @@ UMKM: Gurami Konsumsi Mang Ujang, Kabupaten Jombang, Jawa Timur. Ikan dijual per
 2. Hasil ketik ulang dicek ulang oleh anggota DS lain terhadap foto. Entri yang meragukan dikonfirmasi melalui PIC tim yang mengenal operasional UMKM.
 3. Hasil akhir diekspor menjadi `data/raw/buku_ketik_ulang.csv` (data mentah, tidak diubah lagi).
 4. `src/gathering.py` menyusun `penjualan_asli.csv` dan `produk_asli.csv` sesuai kamus data.
-5. Data panen dan stok dibuat sebagai data sintetis di `data/sintetis/` dengan `src/buat_sintetis.py` setelah analisis P1–P4 (lihat bagian 7 dan 8).
+5. Data panen dan stok dibuat sebagai data sintetis di `data/sintetis/` dengan `src/buat_sintetis.py` setelah analisis data asli (P1–P4 dan P6) (lihat bagian 7 dan 8).
 
 ## 4. Keputusan dan asumsi
 
@@ -92,10 +92,10 @@ Hasil analisis yang memakai tabel ini (pertanyaan P5) disajikan sebagai **simula
 
 **Catatan B – sebagian sudah jelas.** Revisi jawaban menyebut stok kembali pada tahun baru **2027**, jadi "habis" terjadi pada 2026 dan cocok dengan buku periode Juni 2026. Yang belum jelas: tulisan "habis" muncul di tiga baris periode Juni (hal. 4 baris 15, hal. 5 baris 9 dan 12), dan setelah baris pertama penjualan masih berlanjut. Perlu ditanyakan apakah "habis" di baris-baris itu berarti ukuran tertentu habis atau stok kolam penjualan habis lalu diisi lagi dari kolam panen.
 
-Data sintetis panen dan stok versi lama **sudah dihapus** (27 Nov 2026). Parameter barunya (5 kolam budidaya bergiliran, ±200 ekor per kolam, panen Januari–Juni 2026, stok kolam penjualan habis setelah Juni) dipakai saat membuat data sintetis berformat FS setelah analisis P1–P4. Catatan B tidak menghalangi pembuatan data sintetis.
+Data sintetis panen dan stok versi lama **sudah dihapus** (27 Nov 2026). Parameter barunya (5 kolam budidaya bergiliran, ±200 ekor per kolam, panen Januari–Juni 2026, stok kolam penjualan habis setelah Juni) dipakai saat membuat data sintetis berformat FS setelah analisis data asli (P1–P4 dan P6). Catatan B tidak menghalangi pembuatan data sintetis.
 
-## 9. Data pembanding eksternal (rencana)
+## 9. Data pembanding eksternal
 
 Disimpan terpisah di `data/external/`, tidak digabung dengan data UMKM, sumber dicantumkan:
-- Harga gurami tingkat pedagang Jawa Timur/Jombang dari FishInfo Jatim (DKP Prov. Jawa Timur), periode Februari dan Juni 2026.
+- Harga gurami tingkat pedagang Jawa Timur/Jombang dari FishInfo Jatim (DKP Prov. Jawa Timur), periode Februari dan Juni 2026. **Dibutuhkan untuk P2, belum diambil.**
 - Parameter budidaya (padat tebar, sintasan, ukuran panen) dari SNI 01-7241-2006 dan jurnal, sebagai acuan data sintetis.
