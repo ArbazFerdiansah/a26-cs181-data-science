@@ -5,7 +5,7 @@ Repositori jalur **Data Science** Capstone Project Asah 2026, tim **A26-CS181**.
 ## 1. Masalah dan Peran Data
 
 ### Masalah UMKM
-Gurami Konsumsi Mang Ujang adalah usaha budidaya ikan gurami konsumsi di Kabupaten Jombang, Jawa Timur (lokasi menurut informasi PIC tim). Ikan dijual per kg, dengan pembeli yang datang ke lokasi atau dikirim (COD). Setiap transaksi dicatat **manual di buku**: jumlah ekor, berat (kg), dan uang masuk.
+Gurami Konsumsi Mang Ujang adalah usaha budidaya ikan gurami konsumsi di Kabupaten Jombang, Jawa Timur (lokasi menurut informasi PIC tim). Ikan dijual per kg. Pembeli bisa mengambil langsung di lokasi, memakai COD, atau minta diantar; COD dan antar dikenai biaya tambahan. Setiap transaksi dicatat **manual di buku**: jumlah ekor, berat (kg), dan uang masuk.
 
 Berdasarkan wawancara dengan UMKM, pencatatan manual ini menimbulkan beberapa masalah:
 - **Rawan salah catat dan rawan hilang.** Catatan buku bisa rusak atau hilang, dan menghitung ulang totalnya memakan waktu.
