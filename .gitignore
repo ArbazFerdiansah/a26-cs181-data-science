@@ -226,3 +226,8 @@ __marimo__/
 *.pdf
 *.jpg
 *.jpeg
+*.png
+*.heic
+
+# Catatan kerja pribadi (berisi kontak PIC), tidak diunggah
+Claude outputs/

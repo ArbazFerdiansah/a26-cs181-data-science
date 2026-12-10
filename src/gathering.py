@@ -29,7 +29,11 @@ OUT_PRODUK = "produk_asli.csv"
 # tidak dimasukkan ke dataset; ditambahkan saat analisis dari kalender resmi.
 PERIODE_VALID = {"2026-02", "2026-06"}
 
-# Data produk dari jawaban UMKM (diterima melalui PIC tim, 16 November 2026).
+# Data produk dari jawaban UMKM (diterima melalui PIC tim, 16 dan 27 November 2026).
+# Satu baris = keadaan produk per tanggal_update (27 Nov 2026), bukan stok terkini.
+# - status_ketersediaan: keadaan per 27 Nov 2026 (stok layak jual tahun ini habis).
+# - tersedia_kembali: perkiraan pemilik (tahun baru 2027), bukan kepastian.
+# - Kapasitas panen tidak dimasukkan ke tabel produk.
 PRODUK_UMKM = {
     "ukuran_ekor_per_kg_min": 3,
     "ukuran_ekor_per_kg_max": 4,
@@ -37,9 +41,20 @@ PRODUK_UMKM = {
     "harga_musim_ramai_min_rp": 45000,
     "harga_musim_ramai_max_rp": 50000,
     "waktu_tersedia": "menjelang hari-hari istimewa seperti Tahun Baru dan hari raya",
-    "tanggal_update": "2026-11-16",
+    "status_ketersediaan": "habis",
+    "tersedia_kembali": "2027-01",
+    "cara_pengambilan_tersedia": "lokasi;cod;antar",
+    "catatan_harga": (
+        "Harga mengikuti harga pasar gurami; COD atau diantar dikenakan biaya "
+        "tambahan (besaran tidak disebutkan UMKM)"
+    ),
+    "tanggal_update": "2026-11-27",
     "sumber_data": "asli",
-    "ref_sumber": "jawaban UMKM melalui PIC tim, 16 Nov 2026",
+    "ref_sumber": (
+        "jawaban UMKM melalui PIC tim: 16 Nov 2026 (ukuran, harga, waktu tersedia, "
+        "cara pengambilan, biaya COD/antar); 27 Nov 2026 (status ketersediaan, "
+        "tersedia kembali, harga mengikuti harga pasar)"
+    ),
 }
 
 KOLOM_PENJUALAN = [
