@@ -1,814 +1,432 @@
-from __future__ import annotations
+"""Dasbor penjualan dan stok Gurami Konsumsi Mang Ujang (tim A26-CS181).
 
-from pathlib import Path
-import hashlib
-import io
-import json
-import os
-import warnings
+Jalankan dari root repo:  streamlit run dashboard/app.py
+"""
+from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from plotly.subplots import make_subplots
 
-from api_connector import extract_records, normalise_daily_records, normalise_transaction_records, request_json
-
-from forecast_engine import (
-    DASHBOARD_DATA,
-    add_price_scenarios,
-    json_records,
-    load_model_package,
-    make_projection,
-    normalise_daily_history,
-)
-
-BASE_DIR = Path(__file__).resolve().parent
-TEMPLATE_DIR = BASE_DIR / "templates"
+import data_loader as dl
+import tampilan as tp
+from pembaca_unggahan import baca_transaksi
 
 st.set_page_config(
-    page_title="Dashboard Gurami Mang Ujang",
+    page_title="Dasbor Penjualan Gurami Mang Ujang",
     page_icon="🐟",
     layout="wide",
-    initial_sidebar_state="expanded",
 )
+tp.pasang_template()
 
-# -----------------------------------------------------------------------------
-# Visual identity: clean, calm teal/sage dashboard, following the supplied HTML.
-# -----------------------------------------------------------------------------
-st.markdown(
-    """
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-      html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-      .stApp { background: #f6f8f6; color: #172b28; }
-      [data-testid="stSidebar"] { background: #eef4f0; border-right: 1px solid #dce7e0; }
-      [data-testid="stSidebar"] * { color: #1e3932; }
-      .block-container { padding-top: 1.8rem; padding-bottom: 2.5rem; max-width: 1500px; }
-      .hero { background: linear-gradient(115deg,#0b5145,#1d8068); color: white;
-              padding: 1.35rem 1.55rem; border-radius: 18px; margin-bottom: 1rem; }
-      .hero h1 { font-size: 1.55rem; font-weight: 700; margin: 0 0 .25rem 0; color: white; }
-      .hero p { margin: 0; color: #d9eee5; font-size: .92rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: .11em; font-size: .68rem;
-                 font-weight: 700; color: #b7e0d0; margin-bottom: .38rem; }
-      .section-kicker { color: #55766d; font-size: .78rem; font-weight: 700;
-                        text-transform: uppercase; letter-spacing: .09em; }
-      .subtle { color: #6b827b; font-size: .86rem; }
-      .notice { background: #fff8e8; border: 1px solid #f0dfb7; border-left: 4px solid #d9a441;
-                color: #705520; padding: .8rem 1rem; border-radius: 10px; margin: .6rem 0 1rem 0; }
-      .good-note { background: #eaf5ef; border: 1px solid #d3e8db; color: #245c48;
-                   padding: .75rem 1rem; border-radius: 10px; margin: .5rem 0 1rem 0; }
-      div[data-testid="stMetric"] { background: white; border: 1px solid #e1eae4;
-                  border-radius: 14px; padding: 15px 16px; box-shadow: 0 2px 8px rgba(21,60,48,.035); }
-      div[data-testid="stMetricLabel"] { color: #668078; font-weight: 600; }
-      div[data-testid="stMetricValue"] { color: #123f35; font-weight: 700; }
-      div[data-testid="stMetricDelta"] { font-size: .78rem; }
-      .source-pill { display:inline-block; background:#e3f1eb; color:#17634f;
-                     border-radius:999px; padding:.22rem .6rem; font-size:.74rem; font-weight:700; }
-      .stTabs [data-baseweb="tab"] { font-weight: 600; }
-      div[data-testid="stDataFrame"] { border: 1px solid #e3eae5; border-radius: 10px; overflow: hidden; }
-      .small-foot { color:#7d9189; font-size:.75rem; margin-top:1.5rem; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+KONFIG_GRAFIK = {"displayModeBar": False}
+TEMPLATE_CSV = dl.REPO_ROOT / "dashboard" / "templates" / "template_transaksi_umkm.csv"
 
 
-def money(value: float | int | None, compact: bool = False) -> str:
-    if value is None or pd.isna(value):
-        return "—"
-    value = float(value)
-    if compact:
-        if abs(value) >= 1_000_000:
-            return f"Rp{value / 1_000_000:,.2f} jt".replace(",", "X").replace(".", ",").replace("X", ".")
-        if abs(value) >= 1_000:
-            return f"Rp{value / 1_000:,.1f} rb".replace(",", "X").replace(".", ",").replace("X", ".")
-    return "Rp" + f"{value:,.0f}".replace(",", ".")
+# ---------------------------------------------------------------------------
+# Komponen kecil
+# ---------------------------------------------------------------------------
+def label_sumber(jenis: str) -> None:
+    pilihan = {
+        "asli": ("Data asli · buku penjualan UMKM", "green"),
+        "publik": ("Data publik · FishInfo Jatim", "blue"),
+        "contoh": ("Data contoh (sintetis) · bukan data asli UMKM", "orange"),
+        "model": ("Hasil model · dilatih dan diuji pada data contoh", "violet"),
+        "unggahan": ("Data unggahan · belum diverifikasi", "gray"),
+    }
+    teks, warna = pilihan[jenis]
+    st.badge(teks, color=warna)
 
 
-def number(value: float | int | None, digits: int = 1) -> str:
-    if value is None or pd.isna(value):
-        return "—"
-    return f"{float(value):,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+def grafik(fig: go.Figure, tinggi: int = 340) -> None:
+    fig.update_layout(height=tinggi)
+    st.plotly_chart(fig, width="stretch", theme=None, config=KONFIG_GRAFIK)
 
 
-def load_csv(name: str) -> pd.DataFrame:
-    return pd.read_csv(DASHBOARD_DATA / name)
+def perubahan(baru: float, lama: float, keterangan: str) -> str | None:
+    """Teks delta untuk st.metric. Tanda '-' ASCII agar panahnya benar."""
+    if lama is None or lama == 0 or pd.isna(lama) or pd.isna(baru):
+        return None
+    rasio = baru / lama - 1
+    tanda = "+" if rasio >= 0 else "-"
+    return f"{tanda}{tp.angka(abs(rasio) * 100, 0)}% {keterangan}"
+
+
+def kpi(kolom, judul: str, nilai: str, delta: str | None = None, bantuan: str | None = None,
+        warna_delta: str = "normal") -> None:
+    kolom.metric(judul, nilai, delta=delta, help=bantuan, border=True, delta_color=warna_delta)
+
+
+def kaki(teks: str) -> None:
+    st.caption(teks)
+
+
+# ---------------------------------------------------------------------------
+# Data (di-cache)
+# ---------------------------------------------------------------------------
+@st.cache_data(show_spinner=False)
+def data_buku():
+    return dl.muat_penjualan_asli(), dl.muat_harga_pasar()
 
 
 @st.cache_data(show_spinner=False)
-def default_history() -> pd.DataFrame:
-    return pd.read_csv(DASHBOARD_DATA / "riwayat_harian_penjualan_stok_sintetis.csv")
+def data_pantau():
+    return dl.data_pantau(), dl.muat_produk_toko()
+
+
+@st.cache_resource(show_spinner=False)
+def paket_model():
+    import forecast_engine as fe
+
+    return fe.load_model_package()
 
 
 @st.cache_data(show_spinner=False)
-def default_model_metrics() -> pd.DataFrame:
-    return pd.read_csv(DASHBOARD_DATA / "evaluasi_model_permintaan_7_14_21_28_hari.csv")
+def proyeksi(horizon: int) -> pd.DataFrame:
+    import forecast_engine as fe
+
+    riwayat = dl.muat_riwayat()
+    _, harian = fe.make_projection(riwayat, paket_model(), horizon, "hari", "harian")
+    return harian
 
 
-def current_history() -> pd.DataFrame:
-    uploaded = st.session_state.get("uploaded_history")
-    if uploaded is not None:
-        return uploaded.copy()
-    return default_history().copy()
-
-
-def current_transactions() -> pd.DataFrame | None:
-    uploaded = st.session_state.get("uploaded_transactions")
-    return uploaded.copy() if uploaded is not None else None
-
-
-def read_transaction_upload(file) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df.columns = [str(c).strip().lower() for c in df.columns]
-    if "periode" not in df.columns:
-        if "tanggal" in df.columns or "tanggal_transaksi" in df.columns:
-            col = "tanggal" if "tanggal" in df.columns else "tanggal_transaksi"
-            date = pd.to_datetime(df[col], errors="coerce")
-            df["periode"] = date.dt.strftime("%Y-%m")
-        else:
-            raise ValueError("CSV transaksi wajib memiliki kolom 'periode' atau 'tanggal'.")
-    required = ["jumlah_ekor", "berat_kg", "uang_masuk_rp"]
-    for col in required:
-        if col not in df.columns:
-            df[col] = np.nan
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df["periode"] = df["periode"].astype(str).str.slice(0, 7)
-    df = df[df["periode"].str.match(r"^\d{4}-\d{2}$", na=False)].copy()
-    if df.empty:
-        raise ValueError("Tidak ada nilai periode valid dengan format YYYY-MM.")
-    if "id_penjualan" not in df.columns:
-        df["id_penjualan"] = [f"UPLOAD-{i + 1:04d}" for i in range(len(df))]
-    if "harga_per_kg_rp" not in df.columns:
-        df["harga_per_kg_rp"] = np.nan
-    df["harga_per_kg_rp"] = pd.to_numeric(df["harga_per_kg_rp"], errors="coerce")
-    missing_price = df["harga_per_kg_rp"].isna() & df["berat_kg"].gt(0) & df["uang_masuk_rp"].notna()
-    df.loc[missing_price, "harga_per_kg_rp"] = (
-        df.loc[missing_price, "uang_masuk_rp"] / df.loc[missing_price, "berat_kg"]
-    )
-    return df
-
-
-def make_primary_summary(upload: pd.DataFrame | None) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
-    if upload is None:
-        summary = load_csv("ringkasan_penjualan_primer.csv")
-        dist = load_csv("distribusi_berat_primer.csv")
-        return summary, dist, False
-
-    rows = []
-    for period, group in upload.groupby("periode", sort=True):
-        def count_present(column: str) -> int:
-            return int(group[column].notna().sum()) if column in group else 0
-        rows.append({
-            "periode": period,
-            "transaksi": len(group),
-            "total_ekor": group["jumlah_ekor"].sum(min_count=1),
-            "transaksi_ada_ekor": count_present("jumlah_ekor"),
-            "total_kg": group["berat_kg"].sum(min_count=1),
-            "transaksi_ada_berat": count_present("berat_kg"),
-            "total_uang_rp": group["uang_masuk_rp"].sum(min_count=1),
-            "transaksi_ada_uang": count_present("uang_masuk_rp"),
-            "rata_ekor_per_transaksi": group["jumlah_ekor"].mean(),
-            "median_ekor_per_transaksi": group["jumlah_ekor"].median(),
-            "rata_kg_per_transaksi": group["berat_kg"].mean(),
-            "median_kg_per_transaksi": group["berat_kg"].median(),
-            "rata_uang_per_transaksi_rp": group["uang_masuk_rp"].mean(),
-            "median_uang_per_transaksi_rp": group["uang_masuk_rp"].median(),
-        })
-    summary = pd.DataFrame(rows)
-    bands = ["<1 kg", "1–<2 kg", "2–<3 kg", "3–<5 kg", "≥5 kg"]
-    bins = [-np.inf, 1, 2, 3, 5, np.inf]
-    dist_rows = []
-    for period, group in upload.groupby("periode", sort=True):
-        cat = pd.cut(group["berat_kg"], bins=bins, labels=bands, right=False)
-        counts = cat.value_counts().reindex(bands, fill_value=0)
-        dist_rows.append({"periode": period, **counts.to_dict()})
-    dist = pd.DataFrame(dist_rows)
-    return summary, dist, True
-
-
-def add_hero() -> None:
+# ---------------------------------------------------------------------------
+# Halaman 1: Buku penjualan 2026 (data asli)
+# ---------------------------------------------------------------------------
+def halaman_buku() -> None:
+    st.title("Dasbor Penjualan Gurami Mang Ujang")
     st.markdown(
-        "<div class='hero'><div class='eyebrow'>Business intelligence · Data science</div>"
-        "<h1>Gurami Mang Ujang</h1>"
-        "<p>Dasbor penjualan, pemantauan stok, dan estimasi permintaan untuk membantu keputusan usaha.</p></div>",
-        unsafe_allow_html=True,
+        "Ringkasan penjualan dan stok usaha gurami konsumsi Mang Ujang, Jombang. "
+        "Data asli dari buku penjualan dan data contoh diberi label terpisah."
+    )
+    st.subheader("Buku penjualan Februari dan Juni 2026")
+    label_sumber("asli")
+
+    penjualan, pasar = data_buku()
+    periode_ada = sorted(penjualan["periode"].unique())
+    nama = {p: tp.nama_periode(p) for p in periode_ada}
+    pilihan = [nama[p] for p in periode_ada] + ["Keduanya"]
+    dipilih = st.segmented_control("Periode", pilihan, default=nama[periode_ada[-1]], key="periode_buku")
+    dipilih = dipilih or nama[periode_ada[-1]]
+
+    if dipilih == "Keduanya":
+        data = penjualan
+        pembanding = None
+    else:
+        kode = next(p for p, n in nama.items() if n == dipilih)
+        data = penjualan[penjualan["periode"] == kode]
+        idx = periode_ada.index(kode)
+        pembanding = penjualan[penjualan["periode"] == periode_ada[idx - 1]] if idx > 0 else None
+
+    ind = dl.hitung_indikator(data)
+    lama = dl.hitung_indikator(pembanding) if pembanding is not None else None
+    ket = f"dari {tp.nama_periode(periode_ada[periode_ada.index(kode) - 1])}" if lama else ""
+
+    def d(kunci: str) -> str | None:
+        return perubahan(ind[kunci], lama[kunci], ket) if lama else None
+
+    b1, b2 = st.columns(2)
+    kpi(b1, "Uang masuk", tp.rupiah(ind["total_uang_rp"]), d("total_uang_rp"),
+        "Jumlah semua uang masuk yang tercatat di buku.")
+    kpi(b2, "Ikan terjual (kg)", f"{tp.angka(ind['total_kg'], 1)} kg", d("total_kg"),
+        "Dari transaksi yang beratnya tercatat.")
+    b3, b4 = st.columns(2)
+    kpi(b3, "Ikan terjual (ekor)", f"{tp.angka(ind['total_ekor'])} ekor", d("total_ekor"),
+        "Dari transaksi yang jumlah ekornya tercatat.")
+    kpi(b4, "Harga rata-rata per kg", tp.rupiah(ind["harga_tertimbang_rp"]), d("harga_tertimbang_rp"),
+        "Uang masuk dibagi berat, dari transaksi yang berat dan uangnya tercatat.")
+    kaki(
+        f"{ind['jumlah_transaksi']} transaksi, {ind['transaksi_lengkap']} di antaranya tercatat lengkap "
+        "(ekor, berat, dan uang). Buku hanya mencatat dua bulan ini, jadi perbandingan dibaca antar-bulan, "
+        "bukan tren."
     )
 
+    per_bulan = {p: dl.hitung_indikator(g) for p, g in penjualan.groupby("periode")}
+    label_bulan = [tp.nama_periode(p) for p in per_bulan]
 
-def show_page_title(title: str, subtitle: str = "") -> None:
-    st.title(title)
-    if subtitle:
-        st.caption(subtitle)
-
-
-def show_source_notice(source_label: str, text: str) -> None:
+    # Grafik 1: uang masuk dan berat per bulan
+    awal, akhir = per_bulan[periode_ada[0]], per_bulan[periode_ada[-1]]
+    naik_uang = akhir["total_uang_rp"] / awal["total_uang_rp"] - 1
     st.markdown(
-        f"<div class='notice'><b>{source_label}</b><br>{text}</div>",
-        unsafe_allow_html=True,
+        f"#### Uang masuk {'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100, 0)}% "
+        f"dari {label_bulan[0]} ke {label_bulan[-1]}, berat terjual hampir sama"
+    )
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("Uang masuk", "Berat terjual"), horizontal_spacing=0.12)
+    uang = [v["total_uang_rp"] for v in per_bulan.values()]
+    kg = [v["total_kg"] for v in per_bulan.values()]
+    fig.add_bar(x=label_bulan, y=uang, marker_color=tp.WARNA_TERJUAL, text=[tp.rupiah(v) for v in uang],
+                textposition="outside", hovertemplate="%{x}: Rp%{y:,.0f}<extra></extra>", row=1, col=1)
+    fig.add_bar(x=label_bulan, y=kg, marker_color=tp.WARNA_UTAMA, text=[f"{tp.angka(v, 1)} kg" for v in kg],
+                textposition="outside", hovertemplate="%{x}: %{y:,.1f} kg<extra></extra>", row=1, col=2)
+    fig.update_yaxes(rangemode="tozero", showticklabels=False, range=[0, max(uang) * 1.2], row=1, col=1)
+    fig.update_yaxes(rangemode="tozero", showticklabels=False, range=[0, max(kg) * 1.2], row=1, col=2)
+    fig.update_layout(showlegend=False)
+    grafik(fig, 320)
+
+    # Grafik 2: harga Mang Ujang vs harga pasar
+    pasar = pasar[pasar["periode"].isin(periode_ada)].set_index("periode")
+    harga_umkm = [per_bulan[p]["harga_tertimbang_rp"] for p in periode_ada]
+    terakhir = periode_ada[-1]
+    if terakhir in pasar.index:
+        selisih = per_bulan[terakhir]["harga_tertimbang_rp"] - pasar.loc[terakhir, "median_rp"]
+        posisi = "di bawah" if selisih < 0 else "di atas"
+        st.markdown(
+            f"#### {tp.nama_periode(terakhir)}: harga Mang Ujang {tp.rupiah(abs(selisih))}/kg {posisi} "
+            "harga umum pasar Jombang"
+        )
+    else:
+        st.markdown("#### Harga Mang Ujang dibanding harga pasar Jombang")
+    fig = go.Figure()
+    fig.add_bar(name="Harga Mang Ujang (rata-rata per kg)", x=label_bulan, y=harga_umkm,
+                marker_color=tp.WARNA_TERJUAL, text=[tp.rupiah(v) for v in harga_umkm], textposition="inside",
+                insidetextanchor="middle", textfont_color="white",
+                hovertemplate="%{x}: Rp%{y:,.0f}/kg<extra>Mang Ujang</extra>")
+    median_pasar = [pasar.loc[p, "median_rp"] if p in pasar.index else np.nan for p in periode_ada]
+    atas = [pasar.loc[p, "max_rp"] - pasar.loc[p, "median_rp"] if p in pasar.index else 0 for p in periode_ada]
+    bawah = [pasar.loc[p, "median_rp"] - pasar.loc[p, "min_rp"] if p in pasar.index else 0 for p in periode_ada]
+    fig.add_bar(name="Harga pasar Jombang (median, garis = rentang)", x=label_bulan, y=median_pasar,
+                marker_color=tp.WARNA_PASAR, text=[tp.rupiah(v) for v in median_pasar], textposition="inside",
+                insidetextanchor="middle", textfont_color="white",
+                error_y=dict(type="data", symmetric=False, array=atas, arrayminus=bawah, color="#57534e"),
+                hovertemplate="%{x}: Rp%{y:,.0f}/kg<extra>Pasar Jombang</extra>")
+    fig.update_layout(barmode="group", yaxis=dict(showticklabels=False, range=[0, max(pasar["max_rp"].max(), max(harga_umkm)) * 1.2]))
+    grafik(fig, 340)
+    label_sumber("publik")
+    kaki("Harga pasar: median harga eceran gurami Kabupaten Jombang di FishInfo Jatim (diakses 28 Nov 2026), "
+         "4 catatan per bulan. Data pasar disimpan terpisah dan tidak digabung dengan data UMKM.")
+
+    # Grafik 3: ukuran pembelian
+    dist = dl.distribusi_berat(penjualan)
+    umum = dist.groupby("kelompok_berat", observed=False)["jumlah_transaksi"].sum().idxmax()
+    ekor_kg = [per_bulan[p]["ekor_per_kg"] for p in periode_ada]
+    st.markdown(
+        f"#### Pembelian paling sering {umum} per transaksi; ikan {label_bulan[-1]} lebih besar "
+        f"({tp.angka(ekor_kg[-1], 2)} ekor/kg dibanding {tp.angka(ekor_kg[0], 2)} ekor/kg)"
+        if ekor_kg[-1] < ekor_kg[0] else f"#### Pembelian paling sering {umum} per transaksi"
+    )
+    fig = go.Figure()
+    warna = [tp.WARNA_TERJUAL_MUDA, tp.WARNA_TERJUAL]
+    for i, p in enumerate(periode_ada):
+        bagian = dist[dist["periode"] == p]
+        fig.add_bar(name=tp.nama_periode(p), x=bagian["kelompok_berat"].astype(str), y=bagian["jumlah_transaksi"],
+                    marker_color=warna[i % 2], text=bagian["jumlah_transaksi"], textposition="outside",
+                    hovertemplate="%{x}: %{y} transaksi<extra>" + tp.nama_periode(p) + "</extra>")
+    fig.update_layout(barmode="group", xaxis_title="Berat ikan per transaksi", yaxis_title="Jumlah transaksi",
+                      yaxis_range=[0, dist["jumlah_transaksi"].max() * 1.25])
+    grafik(fig, 320)
+    kaki("Transaksi tanpa catatan berat tidak masuk grafik ini.")
+
+
+# ---------------------------------------------------------------------------
+# Halaman 2: Pantau stok dan penjualan (data contoh)
+# ---------------------------------------------------------------------------
+def halaman_pantau() -> None:
+    st.title("Pantau stok dan penjualan")
+    label_sumber("contoh")
+    (data, tidak_cocok), produk = data_pantau()
+    akhir = data["tanggal"].max()
+    st.info(
+        f"Halaman ini memakai **data contoh**, bukan data asli UMKM, untuk memperlihatkan cara pemantauan "
+        f"sampai pencatatan di web berjalan. Data contoh berakhir {tp.tanggal(akhir)}."
     )
 
-
-def page_book_results() -> None:
-    show_page_title("Hasil Buku 2026", "Rekapitulasi transaksi dari catatan buku penjualan UMKM.")
-    transactions = current_transactions()
-    summary, distribution, uploaded = make_primary_summary(transactions)
-    source_label = st.session_state.get("transaction_source_label", "Data primer · buku penjualan UMKM")
-    if uploaded:
-        st.markdown(f"<span class='source-pill'>{source_label}</span>", unsafe_allow_html=True)
-        st.caption("Angka dihitung ulang dari CSV yang diunggah pada sesi ini.")
+    rentang = {"30 hari": 30, "90 hari": 90, "1 tahun": 365, "Semua": None}
+    pilih = st.segmented_control("Rentang waktu", list(rentang), default="90 hari", key="rentang_pantau") or "90 hari"
+    hari = rentang[pilih]
+    if hari:
+        mulai = akhir - pd.Timedelta(days=hari - 1)
+        sebelum = data[(data["tanggal"] >= mulai - pd.Timedelta(days=hari)) & (data["tanggal"] < mulai)]
     else:
-        show_source_notice(
-            "DATA PRIMER UMKM · REKAP NOTEBOOK",
-            "Angka berikut berasal dari rekap 72 transaksi pada buku Februari dan Juni 2026. "
-            "File mentah per transaksi tidak tersedia dalam paket unggahan, sehingga dashboard "
-            "tidak membuat ulang baris transaksi yang tidak ada.",
-        )
+        mulai = data["tanggal"].min()
+        sebelum = None
+    lihat = data[data["tanggal"] >= mulai]
+    ket = f"dari {hari} hari sebelumnya" if hari else ""
 
-    period_options = ["Semua periode"] + summary["periode"].astype(str).tolist()
-    selected_period = st.selectbox("Filter periode", period_options, key="book_period")
-    shown = summary if selected_period == "Semua periode" else summary[summary["periode"].astype(str) == selected_period]
-    txn = int(shown["transaksi"].sum())
-    cash = shown["total_uang_rp"].sum(min_count=1)
-    fish = shown["total_ekor"].sum(min_count=1)
-    kg = shown["total_kg"].sum(min_count=1)
-    if uploaded:
-        complete_fields = int(transactions.loc[
-            transactions["periode"].isin(shown["periode"]),
-            ["jumlah_ekor", "berat_kg", "uang_masuk_rp"],
-        ].notna().all(axis=1).sum())
-    else:
-        # Notebook reports 62 fully filled transaction rows out of 72.
-        complete_fields = 62 if selected_period == "Semua periode" else (28 if selected_period == "2026-02" else 34)
-    completeness = 100 * complete_fields / txn if txn else np.nan
+    batas = produk["batas_stok_menipis_kg"]
+    stok = float(data["stok_kg"].iloc[-1])
+    stok_ekor = float(data["stok_ekor"].iloc[-1])
+    kg = lihat["penjualan_kg"].sum()
+    uang = lihat["pendapatan_rp"].sum()
+    habis = int((lihat["stok_kg"] <= 0).sum())
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Jumlah transaksi", f"{txn:,}".replace(",", "."))
-    c2.metric("Uang masuk", money(cash, compact=True))
-    c3.metric("Ikan terjual", f"{number(fish, 0)} ekor", f"± {number(kg, 1)} kg tercatat")
-    c4.metric("Kelengkapan transaksi", f"{number(completeness, 1)}%", f"{txn - complete_fields} transaksi perlu dilengkapi")
+    b1, b2 = st.columns(2)
+    kpi(b1, f"Stok per {tp.tanggal(akhir)}", f"{tp.angka(stok, 1)} kg · {tp.angka(stok_ekor)} ekor",
+        f"{'+' if stok >= batas else '-'}{tp.angka(abs(stok - batas), 1)} kg dari batas menipis {tp.angka(batas)} kg",
+        "Batas stok menipis diambil dari pengaturan toko contoh.")
+    kpi(b2, f"Terjual ({pilih})", f"{tp.angka(kg, 1)} kg",
+        perubahan(kg, sebelum["penjualan_kg"].sum(), ket) if sebelum is not None else None,
+        "Dari transaksi selesai; transaksi batal tidak dihitung.")
+    b3, b4 = st.columns(2)
+    kpi(b3, f"Pendapatan ({pilih})", tp.rupiah(uang),
+        perubahan(uang, sebelum["pendapatan_rp"].sum(), ket) if sebelum is not None else None,
+        "Jumlah total_rp dari transaksi selesai.")
+    habis_lama = int((sebelum["stok_kg"] <= 0).sum()) if sebelum is not None else None
+    kpi(b4, "Hari stok habis", f"{habis} dari {len(lihat)} hari",
+        (f"{'+' if habis >= habis_lama else '-'}{abs(habis - habis_lama)} hari {ket}" if habis_lama is not None else None),
+        "Hari dengan stok 0 kg. Pada hari itu pembeli tidak bisa dilayani.", warna_delta="inverse")
+    if tidak_cocok:
+        st.warning(f"Pada {len(tidak_cocok)} tanggal, penjualan di riwayat stok berbeda dengan catatan transaksi. "
+                   "Angka pendapatan pada tanggal itu perlu dicek.")
 
-    left, right = st.columns([1.15, 1])
-    with left:
-        st.subheader("Uang masuk per periode")
-        chart_data = shown[["periode", "total_uang_rp"]].copy()
-        chart_data["periode_label"] = chart_data["periode"].map({"2026-02": "Februari 2026", "2026-06": "Juni 2026"}).fillna(chart_data["periode"])
-        fig = px.bar(chart_data, x="periode_label", y="total_uang_rp", text_auto=".2s", labels={"periode_label": "Periode", "total_uang_rp": "Uang masuk (Rp)"})
-        fig.update_traces(marker_color="#16866b", texttemplate="Rp%{y:,.0f}", textposition="outside")
-        fig.update_layout(height=330, margin=dict(l=10,r=10,t=25,b=10), yaxis_tickprefix="Rp", yaxis_tickformat="~s")
-        st.plotly_chart(fig, use_container_width=True)
-        if selected_period == "Semua periode" and len(summary) >= 2:
-            feb = float(summary.iloc[0]["total_uang_rp"])
-            jun = float(summary.iloc[1]["total_uang_rp"])
-            st.caption(f"Juni mencatat uang masuk {((jun / feb) - 1) * 100:.1f}% lebih tinggi daripada Februari.")
+    # Grafik stok harian
+    st.markdown(f"#### Stok {'di atas' if stok >= batas else 'di bawah'} batas menipis; "
+                f"stok habis {habis} dari {len(lihat)} hari")
+    fig = go.Figure()
+    fig.add_scatter(x=lihat["tanggal"], y=lihat["stok_kg"], mode="lines", name="Stok (kg)",
+                    line=dict(color=tp.WARNA_UTAMA, width=2), fill="tozeroy", fillcolor="rgba(19,78,65,0.10)",
+                    hovertemplate="%{x|%d/%m/%Y}: %{y:,.1f} kg<extra>Stok</extra>")
+    panen = lihat[lihat["panen_kg"] > 0]
+    if not panen.empty:
+        fig.add_scatter(x=panen["tanggal"], y=panen["stok_kg"], mode="markers", name="Hari panen",
+                        marker=dict(symbol="triangle-up", size=10, color=tp.WARNA_TERJUAL),
+                        hovertemplate="%{x|%d/%m/%Y}: panen<extra></extra>")
+    fig.add_hline(y=batas, line_dash="dash", line_color=tp.WARNA_PERINGATAN,
+                  annotation_text=f"Batas menipis {tp.angka(batas)} kg", annotation_position="top left",
+                  annotation_font_color=tp.WARNA_PERINGATAN)
+    fig.update_layout(yaxis_title="kg", xaxis_tickformat="%d/%m/%y")
+    grafik(fig, 320)
 
-    with right:
-        st.subheader("Berat per transaksi")
-        if uploaded:
-            dist_long = distribution.melt(id_vars="periode", var_name="kelompok_berat", value_name="jumlah_transaksi")
-            if selected_period != "Semua periode":
-                dist_long = dist_long[dist_long["periode"].astype(str) == selected_period]
-            dist_long["periode"] = dist_long["periode"].astype(str)
-        else:
-            dist_long = distribution.melt(id_vars="kelompok_berat", var_name="periode", value_name="jumlah_transaksi")
-            dist_long["periode"] = dist_long["periode"].replace({"Februari 2026": "2026-02", "Juni 2026": "2026-06"})
-            if selected_period != "Semua periode":
-                dist_long = dist_long[dist_long["periode"] == selected_period]
-            dist_long["periode"] = dist_long["periode"].replace({"2026-02": "Februari 2026", "2026-06": "Juni 2026"})
-        fig2 = px.bar(dist_long, x="kelompok_berat", y="jumlah_transaksi", color="periode", barmode="group", labels={"kelompok_berat":"Berat ikan", "jumlah_transaksi":"Jumlah transaksi", "periode":"Periode"}, color_discrete_sequence=["#9ed8c6", "#16866b"])
-        fig2.update_layout(height=330, margin=dict(l=10,r=10,t=25,b=10), legend_title_text="")
-        st.plotly_chart(fig2, use_container_width=True)
-        if not uploaded:
-            st.caption("Pembelian 1 sampai di bawah 2 kg merupakan kelompok terbanyak (25 dari 62 transaksi dengan berat tercatat; ±40%).")
-
-    st.subheader("Perbandingan periode")
-    display = shown.copy()
-    display["periode"] = display["periode"].replace({"2026-02":"Februari 2026", "2026-06":"Juni 2026"})
-    st.dataframe(display.rename(columns={
-        "periode":"Periode", "transaksi":"Transaksi", "total_ekor":"Total ekor", "transaksi_ada_ekor":"Transaksi dengan data ekor",
-        "total_kg":"Total berat (kg)", "transaksi_ada_berat":"Transaksi dengan data berat", "total_uang_rp":"Uang masuk (Rp)",
-        "transaksi_ada_uang":"Transaksi dengan data uang", "rata_kg_per_transaksi":"Rata-rata kg/transaksi", "median_kg_per_transaksi":"Median kg/transaksi",
-        "rata_uang_per_transaksi_rp":"Rata-rata uang/transaksi (Rp)", "median_uang_per_transaksi_rp":"Median uang/transaksi (Rp)"
-    }), use_container_width=True, hide_index=True)
-    st.caption("Catatan penting: catatan sumber tidak menyimpan tanggal per transaksi. Karena itu, grafik harian tidak ditampilkan untuk data primer historis.")
-
-    if not uploaded:
-        with st.expander("Harga UMKM dibandingkan harga pasar Jombang"):
-            prices = load_csv("harga_primer_dan_pasar.csv")
-            prices = prices if selected_period == "Semua periode" else prices[prices["periode"] == selected_period]
-            st.dataframe(prices.rename(columns={
-                "periode":"Periode", "median_harga_umkm_rp_per_kg":"Median harga UMKM (Rp/kg)",
-                "median_pasar_rp_per_kg":"Median pasar (Rp/kg)", "min_pasar_rp_per_kg":"Minimum pasar (Rp/kg)",
-                "max_pasar_rp_per_kg":"Maksimum pasar (Rp/kg)", "wilayah_pasar":"Wilayah", "n_sampel_pasar":"Jumlah sampel pasar"
-            }), use_container_width=True, hide_index=True)
-            st.caption("Data pembanding FishInfo Jatim diakses 28 November 2026; masing-masing ringkasan periode memakai 4 catatan harga mingguan. Harga bukan prediksi model.")
+    # Grafik penjualan mingguan
+    minggu = lihat.set_index("tanggal")[["penjualan_kg", "pendapatan_rp"]].resample("W-SUN").sum().reset_index()
+    rata = minggu["penjualan_kg"].mean()
+    st.markdown(f"#### Rata-rata terjual {tp.angka(rata, 1)} kg per minggu")
+    fig = go.Figure()
+    fig.add_bar(x=minggu["tanggal"], y=minggu["penjualan_kg"], marker_color=tp.WARNA_TERJUAL, name="Terjual (kg)",
+                customdata=minggu["pendapatan_rp"],
+                hovertemplate="Minggu berakhir %{x|%d/%m/%Y}<br>%{y:,.1f} kg · Rp%{customdata:,.0f}<extra></extra>")
+    fig.update_layout(yaxis_title="kg per minggu", showlegend=False, xaxis_tickformat="%d/%m/%y")
+    grafik(fig, 300)
+    kaki("Sumber: data contoh di data/sintetis (transaksi, panen, mutasi stok) yang diringkas per hari oleh notebook model.")
 
 
-def page_business_monitor() -> None:
-    show_page_title("Pemantauan Usaha", "Pantau pergerakan penjualan, panen, dan saldo stok berdasarkan riwayat harian.")
-    history = current_history()
-    label = st.session_state.get("history_source_label", "Data contoh sintetis")
-    is_simulated = "sintetis" in label.lower() or "simulasi" in label.lower()
-    if is_simulated:
-        show_source_notice(
-            "DATA SIMULASI SINTETIS · BUKAN STOK AKTUAL UMKM",
-            "Grafik historis harian berikut berasal dari dataset simulasi 3 Maret 2024–23 Desember 2026. "
-            "Gunakan sebagai demo visual. Saldo stok asli UMKM belum dapat dihitung dari buku penjualan karena stok masuk/panen tidak dicatat.",
-        )
-    else:
-        show_source_notice(
-            "DATA HARIAN DIUNGGAH PENGGUNA",
-            "Sumber data ditandai sebagai data aktual oleh pengunggah. Tetap periksa kesesuaian saldo stok, tanggal, dan transaksi sebelum menjadikannya dasar keputusan.",
-        )
+# ---------------------------------------------------------------------------
+# Halaman 3: Perkiraan kebutuhan (model, data contoh)
+# ---------------------------------------------------------------------------
+def halaman_perkiraan() -> None:
+    st.title("Perkiraan kebutuhan stok")
+    label_sumber("model")
+    label_sumber("contoh")
+    st.info("Model dilatih dan diuji pada **data contoh**, belum pada data asli UMKM. "
+            "Gunakan sebagai gambaran cara kerja, bukan angka pasti.")
+    (data, _), _ = data_pantau()
+    akhir = data["tanggal"].max()
+    stok = float(data["stok_kg"].iloc[-1])
 
-    history = normalise_daily_history(history)
-    min_date, max_date = history.index.min().date(), history.index.max().date()
-    server_date = pd.Timestamp.now().date()
-    if max_date > server_date:
-        st.warning(
-            f"Tanggal terakhir dataset adalah {max_date:%d %B %Y}, lebih maju dari tanggal server "
-            f"({server_date:%d %B %Y}). Data ini bukan pembaruan real-time; verifikasi tanggal sebelum dipakai."
-        )
-    selected_range = st.date_input("Rentang pemantauan", value=(min_date, max_date), min_value=min_date, max_value=max_date, key="monitor_range")
-    if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
-        start_date, end_date = selected_range
-    else:
-        start_date, end_date = min_date, max_date
-    view = history.loc[pd.Timestamp(start_date):pd.Timestamp(end_date)].copy()
-    if view.empty:
-        st.info("Tidak ada catatan pada rentang yang dipilih.")
+    horizon = st.segmented_control("Perkiraan untuk", ["7 hari", "14 hari", "28 hari"], default="7 hari",
+                                   key="horizon") or "7 hari"
+    n = int(horizon.split()[0])
+    try:
+        with st.spinner("Menghitung perkiraan..."):
+            harian = proyeksi(n)
+    except Exception:
+        st.error("Model belum bisa dimuat di server ini, jadi perkiraan tidak dapat ditampilkan. "
+                 "Halaman lain tetap bisa dipakai.")
         return
 
-    threshold = st.number_input("Batas minimum stok (kg)", min_value=0.0, max_value=10000.0, value=10.0, step=1.0)
-    last = view.iloc[-1]
-    sold = view["penjualan_kg"].sum()
-    harvest = view["panen_kg"].sum()
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Saldo stok terakhir", f"{number(last['stok_kg'], 1)} kg", f"{number(last['stok_ekor'], 0)} ekor")
-    c2.metric("Penjualan tercatat", f"{number(sold, 1)} kg", f"{number(view['penjualan_ekor'].sum(), 0)} ekor")
-    c3.metric("Panen tercatat", f"{number(harvest, 1)} kg", f"{number(view['panen_ekor'].sum(), 0)} ekor")
-    c4.metric("Jumlah transaksi", f"{number(view['jumlah_transaksi'].sum(), 0)}")
-
-    stock_fig = go.Figure()
-    stock_fig.add_trace(go.Scatter(x=view.index, y=view["stok_kg"], mode="lines", name="Saldo stok (kg)", line=dict(color="#16866b", width=2.4), fill="tozeroy", fillcolor="rgba(22,134,107,.08)"))
-    stock_fig.add_hline(y=threshold, line_dash="dash", line_color="#d39b35", annotation_text="Batas minimum")
-    stock_fig.update_layout(title="Saldo stok harian (data sesuai sumber terpilih)", height=360, margin=dict(l=10,r=15,t=45,b=10), yaxis_title="Stok (kg)", xaxis_title="Tanggal", legend_title_text="")
-    st.plotly_chart(stock_fig, use_container_width=True)
-
-    left, right = st.columns(2)
-    with left:
-        fig = px.area(view.reset_index(), x="tanggal", y="penjualan_kg", labels={"tanggal":"Tanggal", "penjualan_kg":"Penjualan (kg)"}, title="Penjualan harian")
-        fig.update_traces(line_color="#2b8a70", fillcolor="rgba(43,138,112,.16)")
-        fig.update_layout(height=300, margin=dict(l=10,r=10,t=45,b=10))
-        st.plotly_chart(fig, use_container_width=True)
-    with right:
-        grouped = view.resample("MS").agg(panen_kg=("panen_kg","sum"), penjualan_kg=("penjualan_kg","sum")).reset_index()
-        long = grouped.melt(id_vars="tanggal", var_name="Jenis", value_name="Berat (kg)")
-        fig = px.bar(long, x="tanggal", y="Berat (kg)", color="Jenis", barmode="group", title="Penjualan dan panen per bulan", color_discrete_sequence=["#16866b", "#a9d8c7"])
-        fig.update_layout(height=300, margin=dict(l=10,r=10,t=45,b=10), legend_title_text="")
-        st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Catatan stok dan aktivitas terbaru")
-    st.dataframe(view.tail(30).reset_index().sort_values("tanggal", ascending=False), use_container_width=True, hide_index=True)
-    st.download_button("Unduh riwayat terpilih (CSV)", view.reset_index().to_csv(index=False).encode("utf-8"), "riwayat_harian_terpilih.csv", "text/csv")
-
-
-def page_forecast() -> None:
-    show_page_title("Estimasi Ekor dan Berat", "Kalkulator konversi ikan dan forecast permintaan/stok untuk mendukung keputusan usaha.")
-
-    st.subheader("Kalkulator estimasi ekor dan berat")
-    st.caption("Gunakan sebagai perkiraan cepat. Berat dan jumlah akhir tetap perlu dikonfirmasi dengan timbangan dan hitungan aktual.")
-    calc_left, calc_right = st.columns(2)
-    with calc_left:
-        calculator_weight = st.number_input("Berat ikan (kg)", min_value=0.0, max_value=1000.0, value=2.0, step=0.5, key="calc_weight")
-        estimated_fish = max(0, round(3.97792 * calculator_weight + 0.11953))
-        st.metric("Perkiraan jumlah ikan", f"± {estimated_fish:,}".replace(",", ".") + " ekor")
-        st.caption("Acuan prototipe: rata-rata kesalahan estimasi sekitar 1–2 ekor.")
-    with calc_right:
-        calculator_fish = st.number_input("Jumlah ikan (ekor)", min_value=1, max_value=100000, value=10, step=1, key="calc_fish")
-        estimated_weight = 0.242706 * calculator_fish + 0.037352
-        st.metric("Perkiraan berat", f"± {number(estimated_weight, 2)} kg")
-        st.caption("Acuan prototipe: rata-rata kesalahan estimasi sekitar 0,35 kg.")
-
-    with st.expander("Detail evaluasi kalkulator pada prototipe"):
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("MAE berat", "0,353 kg", "baseline 0,365 kg")
-        m2.metric("MAE jumlah ikan", "1,45 ekor", "baseline 1,45 ekor")
-        m3.metric("Algoritma", "HuberRegressor")
-        m4.metric("Data uji", "62 transaksi")
-        st.caption(
-            "Angka evaluasi dan koefisien ini direproduksi dari prototipe HTML. Berkas model HuberRegressor "
-            "tidak disertakan dalam ZIP; kalkulator menggunakan persamaan pendekatan yang tertulis pada prototipe, "
-            "bukan memuat model Huber terpisah. Karena itu, perlakukan hasil sebagai estimasi awal."
-        )
-
-    st.divider()
-    st.subheader("Forecast permintaan dan pemantauan stok")
-    label = st.session_state.get("history_source_label", "Data contoh sintetis")
-    show_source_notice(
-        "MODEL DILATIH DENGAN DATA SINTETIS",
-        "Prediksi adalah simulasi permintaan/penjualan terlayani (bukan seluruh permintaan pelanggan atau lost sales). "
-        "Walaupun Anda mengunggah riwayat aktual, model belum tervalidasi pada operasi UMKM. Hasil multi-bulan bersifat eksploratif.",
-    )
-    st.caption(f"Sumber riwayat yang dipakai: {label} · tanggal acuan data: {pd.to_datetime(current_history()['tanggal']).max().date() if 'tanggal' in current_history().columns else pd.to_datetime(current_history().index).max().date()}")
-
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        quantity = st.number_input("Durasi prediksi", min_value=1, max_value=3650, value=6, step=1)
-    with col2:
-        unit = st.selectbox("Satuan durasi", ["hari", "bulan", "tahun"], index=1)
-    with col3:
-        interval = st.selectbox("Interval hasil", ["harian", "mingguan", "bulanan"], index=2)
-
-    st.subheader("Rencana panen (opsional)")
-    st.caption("Isi tanggal dan kuantitas panen yang diperkirakan. Tanpa input, sistem menganggap tidak ada panen tambahan.")
-    # Normalisasi state lama sebelum diberikan ke DateColumn/NumberColumn.
-    # State versi sebelumnya bisa menyimpan tanggal sebagai string sehingga
-    # Streamlit menolak mengeditnya sebagai kolom bertipe date.
-    plan_seed = st.session_state.get("harvest_editor_data")
-    if plan_seed is None:
-        plan_seed = pd.DataFrame(columns=["tanggal", "kg", "ekor"])
-    else:
-        plan_seed = pd.DataFrame(plan_seed).copy()
-
-    for column in ["tanggal", "kg", "ekor"]:
-        if column not in plan_seed.columns:
-            plan_seed[column] = pd.Series(index=plan_seed.index, dtype="object")
-
-    plan_seed = plan_seed[["tanggal", "kg", "ekor"]].copy()
-    plan_seed["tanggal"] = pd.to_datetime(plan_seed["tanggal"], errors="coerce")
-    plan_seed["kg"] = pd.to_numeric(plan_seed["kg"], errors="coerce")
-    plan_seed["ekor"] = pd.to_numeric(plan_seed["ekor"], errors="coerce")
-
-    edited_plan = st.data_editor(
-        plan_seed,
-        num_rows="dynamic",
-        use_container_width=True,
-        column_config={
-            "tanggal": st.column_config.DateColumn("Tanggal panen", format="DD/MM/YYYY"),
-            "kg": st.column_config.NumberColumn("Berat (kg)", min_value=0.0, step=1.0),
-            "ekor": st.column_config.NumberColumn("Jumlah ikan (ekor)", min_value=0.0, step=1.0),
-        },
-        key="harvest_plan_editor_v2",
-    )
-    # Simpan hasil editor pada key aplikasi, bukan key widget Streamlit.
-    st.session_state["harvest_editor_data"] = edited_plan.copy()
-
-    if st.button("Jalankan estimasi", type="primary", use_container_width=False):
-        try:
-            history = current_history()
-            model = load_model_package()
-            harvest_plan: dict[str, dict[str, float]] = {}
-            for _, row in edited_plan.iterrows():
-                if pd.notna(row.get("tanggal")):
-                    day = pd.Timestamp(row["tanggal"]).date().isoformat()
-                    kg_value = pd.to_numeric(row.get("kg", 0), errors="coerce")
-                    fish_value = pd.to_numeric(row.get("ekor", 0), errors="coerce")
-                    kg_value = 0.0 if pd.isna(kg_value) else float(kg_value)
-                    fish_value = 0.0 if pd.isna(fish_value) else float(fish_value)
-                    if kg_value < 0 or fish_value < 0:
-                        raise ValueError("Berat panen dan jumlah ikan tidak boleh negatif.")
-                    harvest_plan[day] = {"kg": kg_value, "ekor": fish_value}
-            with st.spinner("Menghitung estimasi permintaan dan stok..."):
-                summary, daily = make_projection(history, model, int(quantity), unit, interval, harvest_plan)
-                summary = add_price_scenarios(summary)
-            st.session_state["forecast_summary"] = summary
-            st.session_state["forecast_daily"] = daily
-            st.success("Estimasi selesai dihitung dari model dan riwayat yang dipilih.")
-        except Exception as exc:
-            st.error(f"Estimasi belum dapat dijalankan: {exc}")
-
-    summary = st.session_state.get("forecast_summary")
-    daily = st.session_state.get("forecast_daily")
-    if summary is None or daily is None:
-        st.info("Atur durasi dan rencana panen, lalu klik **Jalankan estimasi** untuk menghasilkan proyeksi baru.")
-    else:
-        demand = summary["permintaan_prediksi_kg"].sum()
-        demand_fish = summary["permintaan_prediksi_ekor"].sum()
-        total_short = summary["indikasi_kekurangan_kg"].sum()
-        stock_last = summary.iloc[-1]["proyeksi_stok_akhir_kg"]
-        revenue = summary["estimasi_omzet_tengah_rp"].sum()
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Estimasi permintaan", f"{number(demand, 1)} kg", f"{number(demand_fish, 0)} ekor")
-        k2.metric("Proyeksi stok akhir", f"{number(stock_last, 1)} kg")
-        k3.metric("Potensi kekurangan", f"{number(total_short, 1)} kg")
-        k4.metric("Estimasi omzet kotor", money(revenue, compact=True), "skenario harga tengah")
-
-        fig = go.Figure()
-        fig.add_trace(go.Bar(x=daily["tanggal"], y=daily["permintaan_prediksi_kg"], name="Prediksi permintaan (kg)", marker_color="#9bd2bf", opacity=.8))
-        fig.add_trace(go.Scatter(x=daily["tanggal"], y=daily["proyeksi_stok_akhir_kg"], name="Proyeksi stok akhir (kg)", mode="lines", line=dict(color="#0b6552", width=2.5), yaxis="y2"))
-        fig.update_layout(
-            title="Prediksi permintaan dan proyeksi stok harian",
-            height=390, barmode="overlay", margin=dict(l=10,r=10,t=45,b=10),
-            xaxis_title="Tanggal", yaxis=dict(title="Permintaan (kg)"),
-            yaxis2=dict(title="Stok akhir (kg)", overlaying="y", side="right", showgrid=False),
-            legend=dict(orientation="h", y=1.12),
-        )
-        st.plotly_chart(fig, use_container_width=True)
-
-        st.subheader("Ringkasan estimasi sesuai interval")
-        table = summary.copy()
-        table["tanggal_mulai"] = pd.to_datetime(table["tanggal_mulai"]).dt.strftime("%d/%m/%Y")
-        table["tanggal_target"] = pd.to_datetime(table["tanggal_target"]).dt.strftime("%d/%m/%Y")
-        st.dataframe(table[[
-            "tanggal_mulai", "tanggal_target", "permintaan_prediksi_kg", "permintaan_prediksi_ekor",
-            "panen_kg", "panen_ekor", "proyeksi_stok_akhir_kg", "proyeksi_stok_akhir_ekor",
-            "indikasi_kekurangan_kg", "status_stok", "skenario_harga", "harga_skenario_tengah_rp_per_kg",
-            "estimasi_omzet_tengah_rp",
-        ]].rename(columns={
-            "tanggal_mulai":"Mulai", "tanggal_target":"Akhir", "permintaan_prediksi_kg":"Prediksi (kg)",
-            "permintaan_prediksi_ekor":"Prediksi (ekor)", "panen_kg":"Rencana panen (kg)", "panen_ekor":"Rencana panen (ekor)",
-            "proyeksi_stok_akhir_kg":"Stok akhir (kg)", "proyeksi_stok_akhir_ekor":"Stok akhir (ekor)",
-            "indikasi_kekurangan_kg":"Kekurangan (kg)", "status_stok":"Status stok", "skenario_harga":"Skenario harga",
-            "harga_skenario_tengah_rp_per_kg":"Harga tengah (Rp/kg)", "estimasi_omzet_tengah_rp":"Estimasi omzet kotor (Rp)"
-        }), use_container_width=True, hide_index=True)
-        st.caption("Harga dan omzet memakai skenario statis dari acuan UMKM. Estimasi omzet kotor bukan laba dan tidak mengurangi biaya operasional.")
-        c1, c2 = st.columns(2)
-        c1.download_button("Unduh ringkasan proyeksi (CSV)", summary.to_csv(index=False).encode("utf-8"), "forecast_ringkasan.csv", "text/csv")
-        c2.download_button("Unduh prediksi harian (CSV)", daily.to_csv(index=False).encode("utf-8"), "forecast_harian.csv", "text/csv")
-
-    with st.expander("Detail evaluasi model (holdout sintetis)"):
-        metrics = default_model_metrics()
-        full = metrics[metrics["model"] == "RandomForest_fitur_lengkap"].copy()
-        kg = full[full["target"] == "permintaan_kg"][["horizon_hari", "MAE", "RMSE", "WAPE_pct", "R2"]]
-        fish = full[full["target"] == "permintaan_ekor"][["horizon_hari", "MAE", "RMSE", "WAPE_pct", "R2"]]
-        a, b = st.columns(2)
-        with a:
-            st.markdown("**Target permintaan berat (kg)**")
-            st.dataframe(kg.round(3), use_container_width=True, hide_index=True)
-        with b:
-            st.markdown("**Target jumlah ikan (ekor)**")
-            st.dataframe(fish.round(3), use_container_width=True, hide_index=True)
-        st.caption("Pengujian dilakukan pada holdout kronologis data sintetis. WAPE/MAE bukan hasil uji data transaksi aktual UMKM.")
-        wape = full.pivot(index="horizon_hari", columns="target", values="WAPE_pct").reset_index()
-        figm = px.line(wape, x="horizon_hari", y=["permintaan_kg", "permintaan_ekor"], markers=True, title="WAPE menurut horizon (lebih rendah lebih baik)", labels={"horizon_hari":"Horizon (hari)", "value":"WAPE (%)", "variable":"Target"}, color_discrete_sequence=["#16866b", "#d69b46"])
-        figm.update_layout(height=290, margin=dict(l=10,r=10,t=45,b=10))
-        st.plotly_chart(figm, use_container_width=True)
-
-
-def _secret_or_env(key: str, default: str = "") -> str:
-    """Read deployment secrets without requiring a local secrets.toml file."""
-    try:
-        value = st.secrets.get(key, None)
-        if value is not None:
-            return str(value)
-    except Exception:
-        pass
-    return os.getenv(key, default)
-
-
-def api_connection_section() -> None:
-    """Connect the dashboard to REST endpoints supplied by the Kanvaz team."""
-    st.markdown("### Koneksi API backend Kanvaz")
-    st.caption(
-        "Ambil data transaksi dan riwayat stok langsung dari backend. Masukkan URL endpoint "
-        "sesuai dokumentasi API; respons JSON akan dipetakan ke format dashboard."
-    )
-
-    with st.expander("Pengaturan autentikasi API", expanded=False):
-        auth_mode = st.selectbox(
-            "Metode autentikasi",
-            ["Tanpa autentikasi", "Bearer token", "X-API-Key"],
-            index=1,
-            key="kanvaz_api_auth_mode",
-        )
-        api_token = st.text_input(
-            "Token / API key",
-            value=_secret_or_env("KANVAZ_API_TOKEN"),
-            type="password",
-            help="Tidak ditampilkan kembali dan jangan menaruh token langsung pada source code.",
-            key="kanvaz_api_token",
-        )
-        st.caption("Untuk deploy, simpan token pada Streamlit Secrets sebagai KANVAZ_API_TOKEN.")
-
-    tx_col, hist_col = st.columns(2)
-    with tx_col:
-        st.markdown("**API transaksi penjualan**")
-        tx_url = st.text_input(
-            "URL endpoint transaksi",
-            value=_secret_or_env("KANVAZ_API_TRANSACTIONS_URL"),
-            placeholder="https://domain-api/.../transaksi",
-            key="kanvaz_transactions_url",
-        )
-        tx_method = st.selectbox("Metode transaksi", ["GET", "POST"], key="kanvaz_transactions_method")
-        tx_path = st.text_input(
-            "Path array data (opsional)",
-            value=_secret_or_env("KANVAZ_API_TRANSACTIONS_PATH"),
-            placeholder="data.items",
-            key="kanvaz_transactions_path",
-        )
-        tx_body = st.text_area(
-            "Body JSON untuk POST (opsional)", value="{}", height=74,
-            key="kanvaz_transactions_body",
-        ) if tx_method == "POST" else ""
-        if st.button("Panggil API transaksi", type="primary", key="call_kanvaz_transactions", disabled=not tx_url.strip()):
-            try:
-                with st.spinner("Mengambil transaksi dari backend..."):
-                    payload = request_json(tx_url, tx_method, api_token, auth_mode, tx_body)
-                    raw_records = extract_records(payload, tx_path)
-                    parsed = normalise_transaction_records(raw_records)
-                st.session_state["api_transactions_pending"] = parsed
-                st.session_state["api_transactions_label"] = "Data primer UMKM · API backend Kanvaz"
-                st.success(f"API transaksi berhasil dipanggil: {len(parsed):,} record terbaca.")
-            except Exception as exc:
-                st.error(f"Pemanggilan API transaksi gagal: {exc}")
-        if st.session_state.get("api_transactions_pending") is not None:
-            preview = st.session_state["api_transactions_pending"]
-            st.dataframe(preview.head(8), use_container_width=True, hide_index=True)
-            if st.button("Terapkan data API ke Hasil Buku 2026", key="apply_kanvaz_transactions"):
-                st.session_state["uploaded_transactions"] = preview.copy()
-                st.session_state["transaction_source_label"] = "Data primer UMKM · API backend Kanvaz"
-                st.session_state["transaction_signature"] = "api-kanvaz-transactions"
-                st.success("Data API transaksi kini dipakai pada halaman Hasil Buku 2026.")
-
-    with hist_col:
-        st.markdown("**API stok / operasional harian**")
-        hist_url = st.text_input(
-            "URL endpoint riwayat harian",
-            value=_secret_or_env("KANVAZ_API_DAILY_URL"),
-            placeholder="https://domain-api/.../stok-harian",
-            key="kanvaz_daily_url",
-        )
-        hist_method = st.selectbox("Metode riwayat harian", ["GET", "POST"], key="kanvaz_daily_method")
-        hist_path = st.text_input(
-            "Path array data (opsional)",
-            value=_secret_or_env("KANVAZ_API_DAILY_PATH"),
-            placeholder="data.records",
-            key="kanvaz_daily_path",
-        )
-        hist_body = st.text_area(
-            "Body JSON untuk POST (opsional)", value="{}", height=74,
-            key="kanvaz_daily_body",
-        ) if hist_method == "POST" else ""
-        if st.button("Panggil API riwayat harian", type="primary", key="call_kanvaz_daily", disabled=not hist_url.strip()):
-            try:
-                with st.spinner("Mengambil riwayat stok dari backend..."):
-                    payload = request_json(hist_url, hist_method, api_token, auth_mode, hist_body)
-                    raw_records = extract_records(payload, hist_path)
-                    parsed = normalise_daily_records(raw_records)
-                    validated = normalise_daily_history(parsed)
-                st.session_state["api_daily_pending"] = validated.reset_index()
-                st.success(
-                    f"API riwayat berhasil dipanggil: {len(validated):,} hari valid, "
-                    f"{validated.index.min().date()} s.d. {validated.index.max().date()}."
-                )
-            except Exception as exc:
-                st.error(f"Pemanggilan API riwayat gagal: {exc}")
-        if st.session_state.get("api_daily_pending") is not None:
-            preview_hist = st.session_state["api_daily_pending"]
-            st.dataframe(preview_hist.tail(8), use_container_width=True, hide_index=True)
-            if st.button("Terapkan data API ke Pemantauan & Prediksi", key="apply_kanvaz_daily"):
-                st.session_state["uploaded_history"] = preview_hist.copy()
-                st.session_state["history_source_label"] = "Data operasional · API backend Kanvaz"
-                st.session_state["history_signature"] = "api-kanvaz-daily"
-                st.session_state.pop("forecast_summary", None)
-                st.session_state.pop("forecast_daily", None)
-                st.success("Riwayat API kini dipakai pada Pemantauan Usaha dan Estimasi Permintaan.")
-
-    st.caption(
-        "Pemetaan otomatis mengenali nama kolom umum seperti tanggal/date, berat_kg/weight_kg, "
-        "jumlah_ekor/fish_count, stok_kg/stock_kg, dan uang_masuk/revenue. Bila respons API "
-        "memakai nama berbeda, sesuaikan nama field di backend atau beri tahu tim Data Science untuk menambah alias."
-    )
-
-
-def page_data_sources() -> None:
-    show_page_title("Data & Sumber", "Perbarui data melalui API backend atau unggahan CSV; periksa sumber sebelum analisis.")
-    api_connection_section()
-    st.divider()
-    st.markdown("### Unggah data transaksi")
-    st.caption("CSV transaksi dipakai untuk memperbarui rekap penjualan. Kolom minimum: `periode` (YYYY-MM); kolom nilai: `jumlah_ekor`, `berat_kg`, `uang_masuk_rp`.")
-    transaction_source_label = st.selectbox(
-        "Label sumber CSV transaksi",
-        ["Data primer UMKM", "Data simulasi/sintetis", "Data publik/eksternal"],
-        key="transaction_source_selector",
-    )
-    transaction_file = st.file_uploader("Pilih file transaksi (.csv)", type=["csv"], key="transaction_uploader")
-    transaction_signature = hashlib.sha256(transaction_file.getvalue()).hexdigest() if transaction_file is not None else None
-    if transaction_signature is None:
-        st.session_state.pop("skip_transaction_signature", None)
-    if transaction_signature == st.session_state.get("transaction_signature"):
-        st.session_state["transaction_source_label"] = transaction_source_label
-    if transaction_signature and transaction_signature != st.session_state.get("skip_transaction_signature"):
-        if transaction_signature != st.session_state.get("transaction_signature"):
-            try:
-                parsed = read_transaction_upload(transaction_file)
-                st.session_state["uploaded_transactions"] = parsed
-                st.session_state["transaction_source_label"] = transaction_source_label
-                st.session_state["transaction_signature"] = transaction_signature
-                st.success(f"CSV transaksi berhasil dibaca: {len(parsed)} baris.")
-                st.dataframe(parsed.head(10), use_container_width=True, hide_index=True)
-            except Exception as exc:
-                st.error(f"CSV transaksi tidak dapat digunakan: {exc}")
-    if st.session_state.get("uploaded_transactions") is not None:
-        if st.button("Gunakan rekap bawaan notebook", key="clear_transactions"):
-            st.session_state.pop("uploaded_transactions", None)
-            st.session_state.pop("transaction_source_label", None)
-            st.session_state.pop("transaction_signature", None)
-            st.session_state["skip_transaction_signature"] = transaction_signature
-            st.rerun()
-
-    st.divider()
-    st.markdown("### Unggah riwayat harian untuk pemantauan dan prediksi")
-    st.caption("CSV harian wajib berisi tanggal, stok kg/ekor, penjualan kg/ekor, jumlah transaksi, serta panen kg/ekor.")
-    history_source_label = st.selectbox(
-        "Label sumber riwayat harian",
-        ["Data aktual UMKM (belum divalidasi)", "Data simulasi/sintetis"],
-        key="history_source_selector",
-    )
-    history_file = st.file_uploader("Pilih file riwayat harian (.csv)", type=["csv"], key="history_uploader")
-    history_signature = hashlib.sha256(history_file.getvalue()).hexdigest() if history_file is not None else None
-    if history_signature is None:
-        st.session_state.pop("skip_history_signature", None)
-    if history_signature == st.session_state.get("history_signature"):
-        st.session_state["history_source_label"] = history_source_label
-    if history_signature and history_signature != st.session_state.get("skip_history_signature"):
-        if history_signature != st.session_state.get("history_signature"):
-            try:
-                parsed_history = normalise_daily_history(pd.read_csv(history_file))
-                st.session_state["uploaded_history"] = parsed_history.reset_index()
-                st.session_state["history_source_label"] = history_source_label
-                st.session_state["history_signature"] = history_signature
-                st.session_state.pop("forecast_summary", None)
-                st.session_state.pop("forecast_daily", None)
-                st.success(f"Riwayat harian berhasil dibaca: {len(parsed_history)} hari, {parsed_history.index.min().date()} s.d. {parsed_history.index.max().date()}.")
-                st.dataframe(parsed_history.tail(10).reset_index(), use_container_width=True, hide_index=True)
-            except Exception as exc:
-                st.error(f"Riwayat harian tidak dapat digunakan: {exc}")
-    if st.session_state.get("uploaded_history") is not None:
-        if st.button("Gunakan riwayat simulasi bawaan", key="clear_history"):
-            st.session_state.pop("uploaded_history", None)
-            st.session_state.pop("history_source_label", None)
-            st.session_state.pop("history_signature", None)
-            st.session_state.pop("forecast_summary", None)
-            st.session_state.pop("forecast_daily", None)
-            st.session_state["skip_history_signature"] = history_signature
-            st.rerun()
-
-    st.divider()
-    st.markdown("### Unduh template CSV")
-    t1, t2, t3 = st.columns(3)
-    for col, filename, label, download_name in [
-        (t1, "template_transaksi_umkm.csv", "Template transaksi", "template_transaksi_umkm.csv"),
-        (t2, "template_riwayat_harian.csv", "Template riwayat harian", "template_riwayat_harian.csv"),
-        (t3, "template_rencana_panen.csv", "Template rencana panen", "template_rencana_panen.csv"),
-    ]:
-        with col:
-            st.download_button(label, (TEMPLATE_DIR / filename).read_bytes(), download_name, "text/csv", use_container_width=True)
-
-    st.divider()
-    st.markdown("### Inventaris sumber data yang dipakai")
-    sources = pd.DataFrame([
-        ["Buku penjualan UMKM", "Primer", "Februari & Juni 2026", "72 transaksi; ringkasan historis"],
-        ["Backend Kanvaz API", "Primer (setelah diverifikasi)", "Sesuai respons endpoint", "Transaksi dan riwayat operasional melalui REST API"],
-        ["Informasi produk UMKM", "Primer", "Jawaban pemilik Nov 2026", "Harga acuan Rp38.000/kg; musim ramai Rp45.000–50.000/kg"],
-        ["Benchmark FishInfo Jatim", "Eksternal", "Februari & Juni 2026", "Harga eceran gurami Kabupaten Jombang"],
-        ["Riwayat harian dan proyeksi", "Sintetis", "03 Mar 2024–23 Des 2026", "Demo stok, panen, penjualan, dan model"],
-    ], columns=["Sumber", "Jenis", "Periode", "Keterangan"])
-    st.dataframe(sources, use_container_width=True, hide_index=True)
+    total = float(harian["permintaan_prediksi_kg"].sum())
+    kurang = max(0.0, total - stok)
+    mulai, selesai = harian["tanggal"].min(), harian["tanggal"].max()
     st.markdown(
-        "<div class='notice'><b>Catatan implementasi produksi</b><br>File unggahan disimpan pada sesi Streamlit, bukan database permanen. "
-        "Untuk penggunaan bersama tim dan penyimpanan lintas pengguna, hubungkan uploader ke API/database backend. "
-        "Model yang tersedia saat ini masih dilatih dengan data sintetis.</div>",
-        unsafe_allow_html=True,
+        f"#### Perkiraan terjual {tp.angka(total, 1)} kg dalam {n} hari "
+        f"({tp.tanggal(mulai)} – {tp.tanggal(selesai)}). Stok sekarang {tp.angka(stok, 1)} kg"
+        + (f", jadi siapkan sekitar **{tp.angka(kurang, 1)} kg** lagi." if kurang > 0 else ", jadi stok cukup.")
     )
-    st.caption("Data primer historis belum menyimpan tanggal transaksi per baris dan catatan stok/panen yang memadai. Untuk validasi forecasting, mulai kumpulkan transaksi bertanggal, stok awal/akhir, panen, kematian ikan, ukuran ikan, dan harga aktual.")
+    b1, b2 = st.columns(2)
+    kpi(b1, f"Perkiraan terjual {n} hari", f"{tp.angka(total, 1)} kg")
+    kpi(b2, "Perlu disiapkan", f"{tp.angka(kurang, 1)} kg", bantuan="Perkiraan terjual dikurangi stok per "
+        f"{tp.tanggal(akhir)}, tanpa memperhitungkan panen yang belum dijadwalkan.")
+
+    fig = go.Figure()
+    fig.add_bar(x=harian["tanggal"], y=harian["permintaan_prediksi_kg"], marker_color=tp.WARNA_TERJUAL,
+                name="Perkiraan terjual per hari (kg)", hovertemplate="%{x|%d/%m/%Y}: %{y:,.2f} kg<extra></extra>")
+    fig.update_layout(yaxis_title="kg per hari", showlegend=False, xaxis_tickformat="%d/%m")
+    grafik(fig, 280)
+
+    with st.expander("Seberapa akurat perkiraan ini?"):
+        ev = dl.muat_evaluasi()
+        ev = ev[(ev["target"] == "permintaan_kg") & (ev["horizon_hari"] == n)].set_index("model")
+        if {"RandomForest_fitur_lengkap", "Baseline_rata28hari"} <= set(ev.index):
+            m, b = ev.loc["RandomForest_fitur_lengkap"], ev.loc["Baseline_rata28hari"]
+            st.markdown(
+                f"- Pada data uji, perkiraan {n} hari rata-rata meleset **{tp.angka(m['MAE'], 2)} kg** "
+                f"(cara sederhana rata-rata 28 hari: {tp.angka(b['MAE'], 2)} kg).\n"
+                f"- Data uji adalah periode terakhir data contoh, tidak dipakai saat melatih model."
+            )
+        minggu = data[data["tanggal"] >= pd.Timestamp("2026-06-01")].set_index("tanggal")
+        mingguan = minggu.resample("W-MON", label="left", closed="left").agg({"stok_kg": "max", "penjualan_kg": "sum"})
+        kosong = int(((mingguan["stok_kg"] <= 0) & (mingguan["penjualan_kg"] == 0)).sum())
+        st.markdown(
+            f"- Catatan jujur: sejak 1 Juni 2026, {kosong} dari {len(mingguan)} minggu tidak ada stok dan tidak ada "
+            "penjualan. Minggu seperti itu mudah ditebak, sehingga angka akurasi terlihat lebih baik daripada saat "
+            "musim ramai.\n"
+            "- Model memperkirakan **penjualan yang terlayani**, bukan seluruh permintaan pembeli.\n"
+            "- Perkiraan dibatasi 28 hari, sesuai rentang yang diuji."
+        )
+    kaki("Model: Random Forest dari notebook model permintaan (dikerjakan oleh Emilio). "
+         "Angka evaluasi diambil dari hasil ekspor notebook tanpa diubah.")
 
 
-# -----------------------------------------------------------------------------
-# Sidebar navigation, consistent with the four pages in the supplied prototype.
-# -----------------------------------------------------------------------------
-with st.sidebar:
-    st.markdown("## 🐟 Gurami Mang Ujang")
-    st.caption("Dasbor pemantauan bisnis")
-    page = st.radio(
-        "Navigasi",
-        ["Hasil Buku 2026", "Pemantauan Usaha", "Estimasi Ekor dan Berat", "Data & Sumber"],
-        label_visibility="collapsed",
+# ---------------------------------------------------------------------------
+# Halaman 4: Tentang data dan unggah
+# ---------------------------------------------------------------------------
+def halaman_tentang() -> None:
+    st.title("Tentang data")
+    st.markdown(
+        "| Bagian | Sumber | Label |\n|---|---|---|\n"
+        "| Buku penjualan 2026 | Buku catatan Mang Ujang, Februari dan Juni 2026, diketik ulang lalu dibersihkan | Data asli |\n"
+        "| Harga pasar | FishInfo Jatim, harga eceran gurami Kabupaten Jombang (diakses 28 Nov 2026) | Data publik |\n"
+        "| Pantau stok dan penjualan | Data contoh buatan tim yang meniru pencatatan di web | Data contoh (sintetis) |\n"
+        "| Perkiraan kebutuhan | Model Random Forest yang dilatih pada data contoh | Hasil model |\n"
     )
-    st.divider()
-    st.markdown("**Status data**")
-    if st.session_state.get("uploaded_transactions") is not None:
-        st.success("Transaksi: CSV unggahan")
-    else:
-        st.info("Transaksi: rekap notebook")
-    if st.session_state.get("uploaded_history") is not None:
-        source_history = st.session_state.get("history_source_label", "CSV unggahan")
-        st.success(f"Riwayat: {source_history}")
-    else:
-        st.warning("Riwayat: simulasi sintetis")
-    st.divider()
-    st.caption("Capstone Project Asah 2026 · Jalur Data Science")
+    st.markdown(
+        "**Batasan.** Buku hanya mencatat dua bulan dan tidak mencatat stok, jadi stok dan perkiraan memakai data "
+        "contoh. Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik."
+    )
 
-add_hero()
-if page == "Hasil Buku 2026":
-    page_book_results()
-elif page == "Pemantauan Usaha":
-    page_business_monitor()
-elif page == "Estimasi Ekor dan Berat":
-    page_forecast()
-else:
-    page_data_sources()
+    st.subheader("Coba data transaksi sendiri")
+    label_sumber("unggahan")
+    st.markdown(
+        "Unggah CSV transaksi dengan kolom `periode` (contoh `2026-06`) atau `tanggal`, serta `jumlah_ekor`, "
+        "`berat_kg`, dan `uang_masuk_rp`. Angka boleh berformat Indonesia, misalnya `1,5` atau `Rp 70.000`. "
+        "Data unggahan hanya dipakai selama halaman ini terbuka, tidak disimpan, dan tidak mengganti data buku."
+    )
+    st.download_button("Unduh template CSV", TEMPLATE_CSV.read_bytes(), file_name="template_transaksi.csv",
+                       mime="text/csv")
+    berkas = st.file_uploader("Pilih file CSV (maksimal 5 MB)", type=["csv"])
+    if berkas is None:
+        return
+    try:
+        data, catatan = baca_transaksi(berkas)
+    except ValueError as exc:
+        st.error(f"File belum bisa dipakai: {exc}")
+        return
+    for c in catatan:
+        st.warning(c)
+    baris = []
+    for periode, grup in data.groupby("periode"):
+        ind = dl.hitung_indikator(grup)
+        baris.append({
+            "Periode": tp.nama_periode(periode),
+            "Transaksi": ind["jumlah_transaksi"],
+            "Uang masuk": tp.rupiah(ind["total_uang_rp"]),
+            "Terjual (kg)": tp.angka(ind["total_kg"], 1),
+            "Terjual (ekor)": tp.angka(ind["total_ekor"]),
+            "Harga rata-rata per kg": tp.rupiah(ind["harga_tertimbang_rp"]),
+        })
+    st.markdown(f"**{len(data)} baris terbaca.** Ringkasan per periode (data unggahan, belum diverifikasi):")
+    st.dataframe(pd.DataFrame(baris), hide_index=True, width="stretch")
 
-st.markdown("<div class='small-foot'>Dashboard DS · Gurami Konsumsi Mang Ujang · Data dan prediksi harus diverifikasi sebelum menjadi keputusan operasional.</div>", unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
+# Navigasi
+# ---------------------------------------------------------------------------
+halaman = [
+    st.Page(halaman_buku, title="Buku penjualan 2026", icon=":material/menu_book:", url_path="buku", default=True),
+    st.Page(halaman_pantau, title="Pantau stok dan penjualan", icon=":material/monitoring:", url_path="pantau"),
+    st.Page(halaman_perkiraan, title="Perkiraan kebutuhan", icon=":material/trending_up:", url_path="perkiraan"),
+    st.Page(halaman_tentang, title="Tentang data", icon=":material/info:", url_path="tentang"),
+]
+st.navigation(halaman, position="top").run()
+st.caption("Tim A26-CS181 · Capstone Asah 2026 · Data contoh dan data asli diberi label terpisah.")

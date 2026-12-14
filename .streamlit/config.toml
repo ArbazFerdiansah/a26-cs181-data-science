@@ -1,11 +1,14 @@
 [theme]
 base = "light"
-primaryColor = "#16866b"
-backgroundColor = "#f6f8f6"
-secondaryBackgroundColor = "#eef4f0"
-textColor = "#172b28"
-font = "sans serif"
+primaryColor = "#134e41"
+backgroundColor = "#fafaf9"
+secondaryBackgroundColor = "#f5f5f4"
+textColor = "#1c1917"
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap, sans-serif"
 
 [server]
 headless = true
-maxUploadSize = 50
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false

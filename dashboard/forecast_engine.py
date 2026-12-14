@@ -1,4 +1,4 @@
-"""Forecast engine matching the feature engineering and recursive logic in the supplied notebook."""
+"""Mesin proyeksi yang mengikuti rekayasa fitur dan prediksi rekursif di notebook model permintaan."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,9 +8,10 @@ import joblib
 import numpy as np
 import pandas as pd
 
-PROJECT_DIR = Path(__file__).resolve().parent
-MODEL_PATH = PROJECT_DIR / "models" / "model_permintaan_ikan.joblib"
-DASHBOARD_DATA = PROJECT_DIR / "data" / "dashboard"
+# Path dihitung dari lokasi file ini, sehingga sama saat dijalankan lokal maupun di Streamlit Cloud.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MODEL_PATH = REPO_ROOT / "models" / "model_permintaan_ikan.joblib"
+DASHBOARD_DATA = REPO_ROOT / "models" / "dashboard"
 
 HORIZON_HARI = [7, 14, 21, 28]
 TANGGAL_IDUL_FITRI = [
