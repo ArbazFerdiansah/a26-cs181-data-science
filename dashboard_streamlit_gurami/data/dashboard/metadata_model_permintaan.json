@@ -1,0 +1,33 @@
+{
+  "nama_model": "Forecast permintaan dan proyeksi stok ikan gurami fleksibel",
+  "target_ml": [
+    "permintaan_kg",
+    "permintaan_ekor"
+  ],
+  "interpretasi_target": "Prediksi penjualan terlayani dari transaksi selesai; bukan seluruh permintaan pelanggan/lost sales.",
+  "horizon_latih_hari": [
+    7,
+    14,
+    21,
+    28
+  ],
+  "durasi_simulasi_hari": 182,
+  "durasi_input": 6,
+  "satuan_input": "bulan",
+  "interval_output": "bulanan",
+  "algoritma": "RandomForestRegressor; prediksi rekursif dengan rata-rata target 7 hari",
+  "batas_durasi_hari": 3650,
+  "rumus_stok": "stok_sebelumnya + panen_hari_ini - prediksi_penjualan_hari_ini",
+  "harga": "skenario statis, bukan prediksi ML; memakai harga produk UMKM dan benchmark FishInfo",
+  "label_data": "SIMULASI DATA SINTETIS",
+  "peringatan": "Proyeksi jangka panjang bersifat eksploratif; data sintetis belum memvalidasi akurasi operasional. Ketidakpastian terakumulasi.",
+  "file": {
+    "forecast": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/forecast_permintaan_stok_harga_fleksibel.csv",
+    "forecast_harian": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/forecast_harian_simulasi.csv",
+    "evaluasi": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/evaluasi_model_permintaan_7_14_21_28_hari.csv",
+    "musim": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/ringkasan_penjualan_musiman_sintetis.csv",
+    "riwayat": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/riwayat_harian_penjualan_stok_sintetis.csv",
+    "harga_external": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/dashboard/benchmark_harga_external.csv",
+    "model": "/content/drive/MyDrive/Data Capstone Gurami Konsumsi Mang Ujang/models/model_permintaan_ikan.joblib"
+  }
+}
