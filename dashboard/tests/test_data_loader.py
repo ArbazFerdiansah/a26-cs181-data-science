@@ -54,3 +54,14 @@ def test_tidak_ada_kolom_nama_di_data_dasbor():
     for df in tabel:
         assert not dl.KOLOM_TERLARANG & set(df.columns)
         assert not any("nama" in str(c).lower() for c in df.columns)
+
+
+def test_ringkas_mingguan_menandai_minggu_tidak_penuh():
+    pantau, _ = dl.data_pantau()
+    lihat = pantau[pantau["tanggal"] >= pantau["tanggal"].max() - pd.Timedelta(days=89)]
+    minggu = dl.ringkas_mingguan(lihat)
+    assert minggu["n_hari"].sum() == len(lihat)
+    assert math.isclose(minggu["penjualan_kg"].sum(), lihat["penjualan_kg"].sum(), abs_tol=1e-6)
+    # Data contoh berakhir Rabu 23 Des 2026, jadi minggu terakhir hanya berisi 3 hari.
+    assert minggu["n_hari"].iloc[-1] == 3 and not minggu["penuh"].iloc[-1]
+    assert minggu["penuh"].iloc[1:-1].all()

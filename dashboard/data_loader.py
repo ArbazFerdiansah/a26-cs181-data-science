@@ -153,3 +153,22 @@ def data_pantau() -> tuple[pd.DataFrame, list[pd.Timestamp]]:
 
 def muat_evaluasi() -> pd.DataFrame:
     return pd.read_csv(EKSPOR_DIR / "evaluasi_model_permintaan_7_14_21_28_hari.csv")
+
+
+def ringkas_mingguan(harian: pd.DataFrame) -> pd.DataFrame:
+    """Ringkasan per minggu (Senin–Minggu) dari data harian dalam satu rentang.
+
+    Kolom: tanggal (hari Minggu akhir minggu), penjualan_kg, pendapatan_rp, n_hari (hari yang
+    masuk rentang), penuh (7 hari), ada_stok (setidaknya satu hari stok di atas 0).
+    """
+    df = harian.set_index("tanggal")
+    minggu = df.resample("W-SUN").agg({
+        "penjualan_kg": "sum",
+        "pendapatan_rp": "sum",
+        "stok_kg": lambda s: bool((s > 0).any()),
+    })
+    minggu["n_hari"] = df["penjualan_kg"].resample("W-SUN").count()
+    minggu = minggu.rename(columns={"stok_kg": "ada_stok"}).reset_index()
+    minggu["ada_stok"] = minggu["ada_stok"].astype(bool)
+    minggu["penuh"] = minggu["n_hari"] == 7
+    return minggu

@@ -224,53 +224,67 @@ def halaman_pantau() -> None:
     st.title("Pantau stok dan penjualan")
     label_sumber("contoh")
     (data, tidak_cocok), produk = data_pantau()
-    akhir = data["tanggal"].max()
+    awal_data, akhir = data["tanggal"].min(), data["tanggal"].max()
     st.info(
         f"Halaman ini memakai **data contoh**, bukan data asli UMKM, untuk memperlihatkan cara pemantauan "
-        f"sampai pencatatan di web berjalan. Data contoh berakhir {tp.tanggal(akhir)}."
+        f"sampai pencatatan di web berjalan. Data contoh mencakup {tp.tanggal(awal_data)} sampai {tp.tanggal(akhir)}."
     )
 
-    rentang = {"30 hari": 30, "90 hari": 90, "1 tahun": 365, "Semua": None}
+    rentang = {"30 hari": 30, "90 hari": 90, "1 tahun": 365, "Semua": None, "Pilih tanggal": "bebas"}
     pilih = st.segmented_control("Rentang waktu", list(rentang), default="90 hari", key="rentang_pantau") or "90 hari"
-    hari = rentang[pilih]
-    if hari:
-        mulai = akhir - pd.Timedelta(days=hari - 1)
-        sebelum = data[(data["tanggal"] >= mulai - pd.Timedelta(days=hari)) & (data["tanggal"] < mulai)]
+    if rentang[pilih] == "bebas":
+        nilai = st.date_input("Dari tanggal sampai tanggal", value=(akhir - pd.Timedelta(days=89), akhir),
+                              min_value=awal_data, max_value=akhir, format="DD/MM/YYYY", key="tanggal_pantau")
+        if not isinstance(nilai, (tuple, list)) or len(nilai) < 2:
+            st.caption("Pilih tanggal akhir di kalender untuk menampilkan data.")
+            return
+        mulai, selesai = pd.Timestamp(nilai[0]), pd.Timestamp(nilai[1])
+        nama = f"{mulai:%d/%m/%y}–{selesai:%d/%m/%y}"
+    elif rentang[pilih] is None:
+        mulai, selesai, nama = awal_data, akhir, "semua"
     else:
-        mulai = data["tanggal"].min()
+        selesai = akhir
+        mulai = akhir - pd.Timedelta(days=rentang[pilih] - 1)
+        nama = pilih
+    lihat = data[(data["tanggal"] >= mulai) & (data["tanggal"] <= selesai)]
+    panjang = len(lihat)
+    # Pembanding: periode dengan panjang sama tepat sebelum rentang, bila datanya lengkap.
+    sebelum = data[(data["tanggal"] >= mulai - pd.Timedelta(days=panjang)) & (data["tanggal"] < mulai)]
+    if len(sebelum) < panjang:
         sebelum = None
-    lihat = data[data["tanggal"] >= mulai]
-    ket = f"dari {hari} hari sebelumnya" if hari else ""
+    ket = f"dari {panjang} hari sebelumnya"
 
     batas = produk["batas_stok_menipis_kg"]
-    stok = float(data["stok_kg"].iloc[-1])
-    stok_ekor = float(data["stok_ekor"].iloc[-1])
+    stok = float(lihat["stok_kg"].iloc[-1])
+    stok_ekor = float(lihat["stok_ekor"].iloc[-1])
     kg = lihat["penjualan_kg"].sum()
     uang = lihat["pendapatan_rp"].sum()
     habis = int((lihat["stok_kg"] <= 0).sum())
 
     b1, b2 = st.columns(2)
-    kpi(b1, f"Stok per {tp.tanggal(akhir)}", f"{tp.angka(stok, 1)} kg · {tp.angka(stok_ekor)} ekor",
+    kpi(b1, f"Stok per {tp.tanggal(selesai)}", f"{tp.angka(stok, 1)} kg · {tp.angka(stok_ekor)} ekor",
         f"{'+' if stok >= batas else '-'}{tp.angka(abs(stok - batas), 1)} kg dari batas menipis {tp.angka(batas)} kg",
         "Batas stok menipis diambil dari pengaturan toko contoh.")
-    kpi(b2, f"Terjual ({pilih})", f"{tp.angka(kg, 1)} kg",
+    kpi(b2, f"Terjual ({nama})", f"{tp.angka(kg, 1)} kg",
         perubahan(kg, sebelum["penjualan_kg"].sum(), ket) if sebelum is not None else None,
         "Dari transaksi selesai; transaksi batal tidak dihitung.")
     b3, b4 = st.columns(2)
-    kpi(b3, f"Pendapatan ({pilih})", tp.rupiah(uang),
+    kpi(b3, f"Pendapatan ({nama})", tp.rupiah(uang),
         perubahan(uang, sebelum["pendapatan_rp"].sum(), ket) if sebelum is not None else None,
         "Jumlah total_rp dari transaksi selesai.")
     habis_lama = int((sebelum["stok_kg"] <= 0).sum()) if sebelum is not None else None
-    kpi(b4, "Hari stok habis", f"{habis} dari {len(lihat)} hari",
+    kpi(b4, "Hari stok kosong", f"{habis} dari {panjang} hari",
         (f"{'+' if habis >= habis_lama else '-'}{abs(habis - habis_lama)} hari {ket}" if habis_lama is not None else None),
         "Hari dengan stok 0 kg. Pada hari itu pembeli tidak bisa dilayani.", warna_delta="inverse")
     if tidak_cocok:
         st.warning(f"Pada {len(tidak_cocok)} tanggal, penjualan di riwayat stok berbeda dengan catatan transaksi. "
                    "Angka pendapatan pada tanggal itu perlu dicek.")
 
-    # Grafik stok harian
-    st.markdown(f"#### Stok {'di atas' if stok >= batas else 'di bawah'} batas menipis; "
-                f"stok habis {habis} dari {len(lihat)} hari")
+    # Grafik stok harian: satu pesan, yaitu berapa lama stok kosong.
+    if habis:
+        st.markdown(f"#### Stok kosong {habis} dari {panjang} hari")
+    else:
+        st.markdown(f"#### Stok selalu ada; paling sedikit {tp.angka(lihat['stok_kg'].min(), 1)} kg")
     fig = go.Figure()
     fig.add_scatter(x=lihat["tanggal"], y=lihat["stok_kg"], mode="lines", name="Stok (kg)",
                     line=dict(color=tp.WARNA_UTAMA, width=2), fill="tozeroy", fillcolor="rgba(19,78,65,0.10)",
@@ -286,17 +300,28 @@ def halaman_pantau() -> None:
     fig.update_layout(yaxis_title="kg", xaxis_tickformat="%d/%m/%y")
     grafik(fig, 320)
 
-    # Grafik penjualan mingguan
-    minggu = lihat.set_index("tanggal")[["penjualan_kg", "pendapatan_rp"]].resample("W-SUN").sum().reset_index()
-    rata = minggu["penjualan_kg"].mean()
-    st.markdown(f"#### Rata-rata terjual {tp.angka(rata, 1)} kg per minggu")
+    # Grafik penjualan mingguan: minggu tidak penuh dipudarkan dan tidak masuk rata-rata.
+    minggu = dl.ringkas_mingguan(lihat)
+    dihitung = minggu[minggu["penuh"] & minggu["ada_stok"]]
+    penuh = minggu[minggu["penuh"]]
+    kosong = int((~penuh["ada_stok"]).sum())
+    if dihitung.empty:
+        st.markdown("#### Belum ada minggu penuh yang ada stoknya di rentang ini")
+    else:
+        st.markdown(f"#### Saat ada stok, rata-rata terjual {tp.angka(dihitung['penjualan_kg'].mean(), 1)} kg per minggu")
+    warna = [tp.WARNA_TERJUAL if p else tp.WARNA_TERJUAL_MUDA for p in minggu["penuh"]]
+    keterangan = ["7 hari" if p else f"hanya {n} dari 7 hari" for p, n in zip(minggu["penuh"], minggu["n_hari"])]
     fig = go.Figure()
-    fig.add_bar(x=minggu["tanggal"], y=minggu["penjualan_kg"], marker_color=tp.WARNA_TERJUAL, name="Terjual (kg)",
-                customdata=minggu["pendapatan_rp"],
-                hovertemplate="Minggu berakhir %{x|%d/%m/%Y}<br>%{y:,.1f} kg · Rp%{customdata:,.0f}<extra></extra>")
+    fig.add_bar(x=minggu["tanggal"], y=minggu["penjualan_kg"], marker_color=warna, name="Terjual (kg)",
+                customdata=[[float(r), k] for r, k in zip(minggu["pendapatan_rp"], keterangan)],
+                hovertemplate="Minggu berakhir %{x|%d/%m/%Y} (%{customdata[1]})<br>%{y:,.1f} kg · "
+                              "Rp%{customdata[0]:,.0f}<extra></extra>")
     fig.update_layout(yaxis_title="kg per minggu", showlegend=False, xaxis_tickformat="%d/%m/%y")
     grafik(fig, 300)
-    kaki("Sumber: data contoh di data/sintetis (transaksi, panen, mutasi stok) yang diringkas per hari oleh notebook model.")
+    kaki(f"{kosong} dari {len(penuh)} minggu penuh tidak ada stok sama sekali dan tidak dihitung dalam rata-rata. "
+         "Batang pudar adalah minggu yang terpotong rentang (kurang dari 7 hari), juga tidak dihitung. "
+         "Sumber: data contoh di data/sintetis (transaksi, panen, mutasi stok) yang diringkas per hari oleh "
+         "notebook model.")
 
 
 # ---------------------------------------------------------------------------
