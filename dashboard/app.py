@@ -131,8 +131,13 @@ def halaman_buku() -> None:
     kpi(b2, "Ikan terjual (kg)", f"{tp.angka(ind['total_kg'], 1)} kg", d("total_kg"),
         "Dari transaksi yang beratnya tercatat.")
     b3, b4 = st.columns(2)
-    kpi(b3, "Ikan terjual (ekor)", f"{tp.angka(ind['total_ekor'])} ekor", d("total_ekor"),
-        "Dari transaksi yang jumlah ekornya tercatat.")
+    bantuan_ekor = "Dari transaksi yang jumlah ekornya tercatat."
+    if lama:
+        bantuan_ekor += (f" Naik-turunnya tidak diwarnai karena jumlah ekor ikut ukuran ikan: "
+                         f"{tp.angka(ind['ekor_per_kg'], 2)} ekor/kg dibanding {tp.angka(lama['ekor_per_kg'], 2)} "
+                         f"ekor/kg {ket}. Ikan lebih besar berarti ekor lebih sedikit untuk berat yang sama.")
+    kpi(b3, "Ikan terjual (ekor)", f"{tp.angka(ind['total_ekor'])} ekor", d("total_ekor"), bantuan_ekor,
+        warna_delta="off")
     kpi(b4, "Harga rata-rata per kg", tp.rupiah(ind["harga_tertimbang_rp"]), d("harga_tertimbang_rp"),
         "Uang masuk dibagi berat, dari transaksi yang berat dan uangnya tercatat.")
     kaki(
@@ -176,6 +181,7 @@ def halaman_buku() -> None:
         )
     else:
         st.markdown("#### Harga Mang Ujang dibanding harga pasar Jombang")
+    label_sumber("publik")
     fig = go.Figure()
     fig.add_bar(name="Harga Mang Ujang (rata-rata per kg)", x=label_bulan, y=harga_umkm,
                 marker_color=tp.WARNA_TERJUAL, text=[tp.rupiah(v) for v in harga_umkm], textposition="inside",
@@ -191,7 +197,6 @@ def halaman_buku() -> None:
                 hovertemplate="%{x}: Rp%{y:,.0f}/kg<extra>Pasar Jombang</extra>")
     fig.update_layout(barmode="group", yaxis=dict(showticklabels=False, range=[0, max(pasar["max_rp"].max(), max(harga_umkm)) * 1.2]))
     grafik(fig, 340)
-    label_sumber("publik")
     kaki("Harga pasar: median harga eceran gurami Kabupaten Jombang di FishInfo Jatim (diakses 28 Nov 2026), "
          "4 catatan per bulan. Data pasar disimpan terpisah dan tidak digabung dengan data UMKM.")
 
@@ -206,15 +211,22 @@ def halaman_buku() -> None:
     )
     fig = go.Figure()
     warna = [tp.WARNA_TERJUAL_MUDA, tp.WARNA_TERJUAL]
+    jumlah = dist.groupby("periode")["jumlah_transaksi"].sum()
+    tertinggi = 0.0
     for i, p in enumerate(periode_ada):
         bagian = dist[dist["periode"] == p]
-        fig.add_bar(name=tp.nama_periode(p), x=bagian["kelompok_berat"].astype(str), y=bagian["jumlah_transaksi"],
-                    marker_color=warna[i % 2], text=bagian["jumlah_transaksi"], textposition="outside",
-                    hovertemplate="%{x}: %{y} transaksi<extra>" + tp.nama_periode(p) + "</extra>")
-    fig.update_layout(barmode="group", xaxis_title="Berat ikan per transaksi", yaxis_title="Jumlah transaksi",
-                      yaxis_range=[0, dist["jumlah_transaksi"].max() * 1.25])
+        pct = bagian["jumlah_transaksi"] / jumlah[p] * 100
+        tertinggi = max(tertinggi, float(pct.max()))
+        fig.add_bar(name=f"{tp.nama_periode(p)} ({jumlah[p]} transaksi)", x=bagian["kelompok_berat"].astype(str),
+                    y=pct, marker_color=warna[i % 2], text=[f"{tp.angka(v)}%" for v in pct], textposition="outside",
+                    customdata=bagian["jumlah_transaksi"],
+                    hovertemplate="%{x}: %{y:.0f}% (%{customdata} dari " + str(jumlah[p]) + " transaksi)<extra>"
+                                  + tp.nama_periode(p) + "</extra>")
+    fig.update_layout(barmode="group", xaxis_title="Berat ikan per transaksi", yaxis_title="Persen transaksi bulan itu",
+                      yaxis_range=[0, tertinggi * 1.25], yaxis_ticksuffix="%")
     grafik(fig, 320)
-    kaki("Transaksi tanpa catatan berat tidak masuk grafik ini.")
+    kaki("Persen dihitung terhadap transaksi yang beratnya tercatat di bulan yang sama, karena jumlah transaksi "
+         "kedua bulan berbeda. Transaksi tanpa catatan berat tidak masuk grafik ini.")
 
 
 # ---------------------------------------------------------------------------
@@ -460,16 +472,26 @@ def halaman_perkiraan() -> None:
 # ---------------------------------------------------------------------------
 def halaman_tentang() -> None:
     st.title("Tentang data")
+    penjualan, pasar = data_buku()
+    (pantau, _), _ = data_pantau()
+    bulan_buku = " dan ".join(tp.nama_periode(p) for p in sorted(penjualan["periode"].unique()))
+    bulan_pasar = " dan ".join(tp.nama_periode(p) for p in sorted(pasar["periode"].unique()))
+    awal, akhir = pantau["tanggal"].min(), pantau["tanggal"].max()
     st.markdown(
-        "| Bagian | Sumber | Label |\n|---|---|---|\n"
-        "| Buku penjualan 2026 | Buku catatan Mang Ujang, Februari dan Juni 2026, diketik ulang lalu dibersihkan | Data asli |\n"
-        "| Harga pasar | FishInfo Jatim, harga eceran gurami Kabupaten Jombang (diakses 28 Nov 2026) | Data publik |\n"
-        "| Pantau stok dan penjualan | Data contoh buatan tim yang meniru pencatatan di web | Data contoh (sintetis) |\n"
-        "| Perkiraan kebutuhan | Model Random Forest yang dilatih pada data contoh | Hasil model |\n"
+        "| Bagian | Sumber | Rentang data | Label |\n|---|---|---|---|\n"
+        f"| Buku penjualan 2026 | Buku catatan Mang Ujang, diketik ulang lalu dibersihkan | {bulan_buku}, per bulan "
+        "(buku tidak mencatat tanggal transaksi) | Data asli |\n"
+        f"| Harga pasar | FishInfo Jatim, harga eceran gurami Kabupaten Jombang (diakses 28 Nov 2026) | {bulan_pasar} "
+        "| Data publik |\n"
+        f"| Pantau stok dan penjualan | Data contoh buatan tim yang meniru pencatatan di web | {tp.tanggal(awal)} – "
+        f"{tp.tanggal(akhir)} | Data contoh (sintetis) |\n"
+        f"| Perkiraan kebutuhan | Model Random Forest yang dilatih pada data contoh | 7–28 hari setelah "
+        f"{tp.tanggal(akhir)} | Hasil model |\n"
     )
     st.markdown(
-        "**Batasan.** Buku hanya mencatat dua bulan dan tidak mencatat stok, jadi stok dan perkiraan memakai data "
-        "contoh. Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik."
+        f"**Batasan.** Buku hanya mencatat dua bulan dan tidak mencatat stok, jadi stok dan perkiraan memakai data "
+        f"contoh. Data contoh berakhir {tp.tanggal(akhir)}, sehingga angka stok dan perkiraan dihitung per tanggal "
+        "itu, bukan per hari ini. Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik."
     )
 
     st.subheader("Coba data transaksi sendiri")
