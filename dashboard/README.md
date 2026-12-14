@@ -8,7 +8,7 @@ Dasbor Streamlit untuk pemilik usaha: ringkasan buku penjualan 2026, pemantauan 
 |---|---|---|
 | Buku penjualan 2026 | Uang masuk, berat dan jumlah ikan terjual, harga rata-rata per kg, harga dibanding pasar Jombang, ukuran pembelian | Data asli; harga pasar = data publik |
 | Pantau stok dan penjualan | Stok terakhir dibanding batas menipis, terjual, pendapatan, hari stok habis, stok harian, penjualan mingguan | Data contoh (sintetis) |
-| Perkiraan kebutuhan | Perkiraan terjual 7/14/28 hari dan kebutuhan stok, beserta akurasi model | Hasil model, data contoh |
+| Perkiraan kebutuhan | Perkiraan terjual 7/14/21/28 hari dalam ekor dan kg (keluaran langsung model), perkiraan kapan stok sekarang habis, panen yang perlu disiapkan, dan akurasi model per horizon | Hasil model, data contoh |
 | Tentang data | Sumber dan batasan data, unggah CSV transaksi | Data unggahan (belum diverifikasi) |
 
 Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik.
@@ -42,7 +42,7 @@ pip install pytest
 python -m pytest dashboard/tests
 ```
 
-Test memeriksa bahwa angka dasbor sama dengan sumbernya: indikator buku sama dengan `indikator_analisis.csv`, riwayat harian sama dengan transaksi selesai, salinan harga pasar sama dengan sumber FishInfo, stok akhir sama dengan saldo mutasi, proyeksi model sama dengan ekspor notebook, tidak ada kolom nama pembeli, dan unggahan berformat angka Indonesia terbaca benar.
+Test memeriksa bahwa angka dasbor sama dengan sumbernya: indikator buku sama dengan `indikator_analisis.csv`, riwayat harian sama dengan transaksi selesai, salinan harga pasar sama dengan sumber FishInfo, stok akhir sama dengan saldo mutasi, proyeksi model sama dengan ekspor notebook, perkiraan di halaman sama dengan keluaran langsung model dan MAE-nya sama dengan file evaluasi, tidak ada kolom nama pembeli, dan unggahan berformat angka Indonesia terbaca benar.
 
 ## Deploy
 
