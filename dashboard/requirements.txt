@@ -1,0 +1,8 @@
+# Versi dikunci agar model (joblib) selalu dibuka dengan scikit-learn yang sama.
+# Python 3.11-3.13 (scikit-learn 1.6.1 belum punya paket untuk 3.14).
+streamlit==1.68.0
+pandas==2.3.3
+numpy==2.2.6
+plotly==6.9.0
+scikit-learn==1.6.1
+joblib==1.6.0

@@ -1,0 +1,3 @@
+ikan_id,ikan,periode,jenis_harga,tingkatan_dipakai,wilayah,n_baris,median_rp,min_rp,max_rp,url,tanggal_akses,keterangan
+616,Gurami,2026-02,eceran,1_jombang,Kabupaten Jombang,4,40000.0,40000.0,40000.0,https://fishinfojatim.net/dashboard/dashharga?tgl1=2026-02-01&tgl2=2026-02-28&ikan=616&pasar=null&jenis=0&kota=3517,2026-11-28,acuan utama
+616,Gurami,2026-06,eceran,1_jombang,Kabupaten Jombang,4,50000.0,45000.0,55000.0,https://fishinfojatim.net/dashboard/dashharga?tgl1=2026-06-01&tgl2=2026-06-30&ikan=616&pasar=null&jenis=0&kota=3517,2026-11-28,acuan utama
