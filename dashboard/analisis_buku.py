@@ -113,10 +113,12 @@ def kualitas(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[dict[str, str]]:
-    """Lima temuan untuk kotak Temuan utama, semuanya dihitung dari data.
+    """Lima temuan untuk bagian Temuan utama dan saran, semuanya dihitung dari data.
 
     Tiap temuan: judul, ringkas (satu kalimat), saran (tindakan pemilik sendiri), rincian (teks lengkap
     dengan angka dan rujukan halaman/baris buku), dan tab (tab halaman Buku yang memuat grafiknya).
+    Dasbor hanya menampilkan judul, ringkas, dan saran; rincian dan tab tetap disimpan sebagai jejak
+    angka dan rujukan buku yang diperiksa pengujian.
     """
     import tampilan as tp
 
