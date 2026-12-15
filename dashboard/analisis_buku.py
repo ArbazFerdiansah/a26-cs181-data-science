@@ -134,7 +134,8 @@ def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[dict[str, str]]:
         ringkas=f"{nb}: {b['jumlah_transaksi']} transaksi dan {tp.rupiah_singkat(b['total_uang_rp'])}, "
                 f"{'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100)}% dari {na}; belanja yang "
                 f"umum {tp.rupiah(b['median_uang_per_transaksi_rp'])} per transaksi.",
-        saran="Saat menilai penjualan, lihat belanja yang umum per transaksi, bukan rata-ratanya saja.",
+        saran="Setiap bulan, bandingkan belanja yang umum per transaksi dengan bulan sebelumnya untuk melihat apakah "
+              "pembeli mengambil lebih banyak atau lebih sedikit.",
         tab="Ringkasan",
         rincian=f"{nb}: {b['jumlah_transaksi']} transaksi dan {tp.rupiah_singkat(b['total_uang_rp'])}, "
         f"{'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100)}% dari {na}, terutama karena harga "
@@ -183,12 +184,30 @@ def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[dict[str, str]]:
         ukuran.append(f"{tp.nama_periode(p).split()[0]} {tp.angka(nilai, 2)} ekor/kg ({ket} ukuran 3–4 ekor/kg)")
     # Spasi dan tanda pisah tidak boleh memutus "1–2 kg" di layar sempit.
     kelompok_utuh = str(kelompok).replace("–", "–\u2060").replace(" kg", "\u00a0kg")
-    nilai_akhir = ind[akhir]["ekor_per_kg"]
-    ket_akhir = ("sesuai" if lo <= nilai_akhir <= hi else "di luar")
+    # Bulan yang ukuran ikannya di luar ukuran yang disebut UMKM didahulukan, karena itu temuannya.
+    di_luar = [p for p in periode if not lo <= ind[p]["ekor_per_kg"] <= hi]
+    sesuai = [p for p in periode if p not in di_luar]
+
+    def ukuran_bulan(p: str) -> str:
+        return f"{tp.nama_periode(p).split()[0]} ({tp.angka(ind[p]['ekor_per_kg'], 2)} ekor/kg)"
+
+    if di_luar:
+        kecil = [ukuran_bulan(p) for p in di_luar if ind[p]["ekor_per_kg"] > hi]
+        besar = [ukuran_bulan(p) for p in di_luar if ind[p]["ekor_per_kg"] < lo]
+        bagian = []
+        if kecil:
+            bagian.append(f"{' dan '.join(kecil)} lebih kecil")
+        if besar:
+            bagian.append(f"{' dan '.join(besar)} lebih besar")
+        teks_ukuran = f"ikan {', '.join(bagian)} dari ukuran 3–4 ekor/kg yang disebut UMKM"
+        if sesuai:
+            teks_ukuran += f", sedangkan {' dan '.join(ukuran_bulan(p) for p in sesuai)} sesuai"
+    else:
+        teks_ukuran = "ukuran ikan semua bulan sesuai 3–4 ekor/kg yang disebut UMKM"
     hasil.append(dict(
         judul="Pembelian",
-        ringkas=f"Pembeli paling sering mengambil {kelompok_utuh} ({tp.angka(persen_umum * 100)}% transaksi); ikan {nb} "
-                f"{tp.angka(nilai_akhir, 2)} ekor/kg, {ket_akhir} ukuran 3–4 ekor/kg.",
+        ringkas=f"Pembeli paling sering mengambil {kelompok_utuh} ({tp.angka(persen_umum * 100)}% transaksi); "
+                f"{teks_ukuran}.",
         saran="Saat menawarkan ikan, sebutkan ukurannya (berapa ekor per kg) sesuai stok yang sedang dijual.",
         tab="Pembelian",
         rincian=f"Pembelian paling sering {kelompok} ({tp.angka(persen_umum * 100)}% transaksi). Ukuran ikan: "

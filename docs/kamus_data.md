@@ -1,6 +1,6 @@
 # Kamus Data – Data Science A26-CS181
 
-> Status: bagian 1–3 **disepakati** dengan tim FS dan AE (21 November 2026, weekly meeting tim). Perubahan 28 November 2026 (empat kolom baru tabel produk dan label `sintetis`) dan bagian 6 perlu dikabarkan ulang ke FS dan AE. Bagian 4 (data demo web) **ditentukan tim DS pada 3 Desember 2026 atas permintaan tim FS**, direvisi 5 Desember 2026 (rentang 3 tahun, jangkar harga per bulan, kolom `url_foto` dihapus, asumsi generator dan jadwal menjalankan ulang di bagian 4.7), dan belum dikonfirmasi FS/AE. Bagian 5, 7, dan 8 menjelaskan file pendukung. Bagian 9 (data chatbot) mengikuti format yang **disetujui tim AE pada 5 Desember 2026**; penerimaan file oleh AE belum dikonfirmasi.
+> Status: bagian 1–3 **disepakati** dengan tim FS dan AE (21 November 2026, weekly meeting tim). Perubahan 28 November 2026 (empat kolom baru tabel produk dan label `sintetis`) dan bagian 6 perlu dikabarkan ulang ke FS dan AE. Bagian 4 (data demo web) **ditentukan tim DS pada 3 Desember 2026 atas permintaan tim FS**, direvisi 5 Desember 2026 (rentang 3 tahun, jangkar harga per bulan, kolom `url_foto` dihapus, asumsi generator dan jadwal menjalankan generator di bagian 4.7), dan belum dikonfirmasi FS/AE. Bagian 5, 7, dan 8 menjelaskan file pendukung. Bagian 9 (data chatbot) mengikuti format yang **disetujui tim AE pada 5 Desember 2026**; penerimaan file oleh AE belum dikonfirmasi.
 
 ## 1. Aturan umum file
 | Aturan | Ketentuan |
@@ -154,9 +154,9 @@ Nilai `lokasi` / `cod` / `antar` sama dengan kolom `cara_pengambilan` di data as
 ### 4.7 Parameter generator (bukan kolom CSV)
 | Parameter | Nilai | Dasar |
 |---|---|---|
-| `tanggal_akhir` | 1 hari sebelum data dimuat atau dipakai demo | form web menolak tanggal masa depan; "Hari Ini" dibiarkan kosong untuk input langsung saat demo |
+| `tanggal_akhir` | data final: 23 Des 2026 (aturan awal: 1 hari sebelum data dimuat atau dipakai demo) | aturan awal: form web menolak tanggal masa depan; "Hari Ini" dibiarkan kosong untuk input langsung saat demo |
 | Rentang `tanggal_akhir` yang valid | 15–31 Desember 2026; di luar rentang itu atau format tanggal salah, generator berhenti dengan pesan error | batas bawah: Kolam Budidaya 4–5 dipanen awal Desember, lalu perlu beberapa hari penjualan menjelang Tahun Baru agar stok turun ke saldo akhir ±20–30 kg tanpa melewati batas 30 hari (aturan 4.6 no. 6). Batas atas: Januari 2027 belum punya jangkar harga dan kalender hari raya 2027 belum ada di bagian 4.8 |
-| Jadwal menjalankan ulang generator | dua kali: (1) sebelum pengumpulan 20 Des 2026, `tanggal_akhir` = sehari sebelum data dimuat; (2) sebelum demo ke UMKM 24–31 Des 2026, `tanggal_akhir` = sehari sebelum data dimuat untuk demo. Seed tetap sama (2026) | Playbook, "Demo dan Final Survey UMKM" (demo 24–31 Des 2026) dan tenggat project brief 20 Des 2026; data dimuat paling cepat 16 Des 2026 karena batas bawah `tanggal_akhir` |
+| Jadwal menjalankan generator | sekali, seed 2026 dan `tanggal_akhir` 23 Des 2026. Data final ini sudah diserahkan ke tim FS dan AE dan tidak dijalankan ulang, termasuk untuk demo ke UMKM 24–31 Des 2026 | semua tim memakai data yang sama; seed dan tanggal yang sama menghasilkan file yang sama |
 | Rentang | 3 tahun sampai `tanggal_akhir` (contoh 24 Des 2023 – 23 Des 2026) | keputusan DS 5 Des 2026: tren bulanan di web menampilkan periode ramai dan sepi serta beda antartahun (hari raya maju ±11 hari per tahun, harga pasar per tahun berbeda). Jumlah baris tetap mengikuti kapasitas, bukan ditambah |
 | Saldo awal / akhir | 0 / ±20–30 kg (±80–115 ekor) | saldo akhir di atas batas stok menipis 10 kg |
 | Kapasitas | ≤ ±1.000 ekor per tahun kalender; tiap kolam budidaya sekali per tahun kalender, jarak ≥ ±330 hari | jawaban UMKM 27 Nov no. 3 ("dalam 1 tahun maksimal ±1.000 ekor"); jarak ±330 hari **asumsi** (keputusan 5 Des), karena hari raya maju ±11 hari per tahun sehingga aturan "sekali per 365 hari" tidak bisa dipenuhi tanpa menjauhkan panen dari hari raya |
@@ -193,7 +193,7 @@ Contoh pola per tahun (`tanggal_akhir` 23 Des 2026). Tanggal panen adalah contoh
 
 Perkiraan: ±900 ekor dipanen dan ±90 transaksi per tahun; total ±255–295 transaksi, ±300–350 mutasi stok, dan 25–35 baris panen (dicek pada seed 1–12 dengan `tanggal_akhir` 15, 23, dan 31 Des 2026). Seed 2026 dengan `tanggal_akhir` 23 Des 2026 menghasilkan 276 transaksi, 324 mutasi stok, dan 33 baris panen. Jumlah mutasi hanya sedikit di atas jumlah transaksi karena setiap transaksi punya satu mutasi `terjual`, ditambah mutasi `masuk` per panen dan beberapa `batal_transaksi`, `kematian`, dan `koreksi`.
 
-**Jadwal menjalankan ulang.** Generator dijalankan ulang dua kali dengan seed yang sama: sebelum pengumpulan 20 Des 2026 (`tanggal_akhir` = sehari sebelum data dimuat) dan sebelum demo ke UMKM 24–31 Des 2026 (Playbook, "Demo dan Final Survey UMKM"), juga dengan `tanggal_akhir` = sehari sebelum data dimuat. Karena batas bawah `tanggal_akhir` 15 Des 2026, data paling cepat dimuat 16 Des 2026. Hasil setiap run diperiksa ulang di notebook (bagian Pemeriksaan Data Demo Web).
+**Data final.** Generator dijalankan sekali dengan seed 2026 dan `tanggal_akhir` 23 Des 2026. Hasilnya sudah diserahkan ke tim FS dan AE dan tidak dijalankan ulang. Hasil run diperiksa di notebook (bagian Pemeriksaan Data Demo Web).
 
 ### 4.8 `kalender_musim` (tabel di generator)
 | `nama_periode` | `tanggal_mulai` | `tanggal_selesai` | `sumber_kalender` | `disebut_oleh` |
@@ -380,7 +380,7 @@ Prioritas jika satu pesan memuat beberapa maksud: `keluhan` > `pemesanan` > `tan
   - Nama dalam kalimat ("atas nama Budi") adalah nama panggilan fiktif yang umum, bukan nama pelanggan.
 
 ### 9.4 `pengetahuan_produk.csv` (sumber RAG)
-Satu baris = satu fakta. Dibuat dari `produk_toko.csv`, saldo stok terakhir `mutasi_stok.csv` (data demo, bagian 4), `produk_bersih.csv`, dan jawaban UMKM. **Harus dibuat ulang setiap data demo dibuat ulang**, supaya chatbot sama dengan web demo.
+Satu baris = satu fakta. Dibuat dari `produk_toko.csv`, saldo stok terakhir `mutasi_stok.csv` (data demo, bagian 4), `produk_bersih.csv`, dan jawaban UMKM. **Harus dibuat ulang jika data demo dibuat ulang**, supaya chatbot sama dengan web demo (data demo final tidak dibuat ulang, bagian 4.7).
 
 | Kolom | Tipe | Satuan | Contoh | Keterangan |
 |---|---|---|---|---|
