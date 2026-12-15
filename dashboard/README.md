@@ -13,7 +13,7 @@ Dasbor Streamlit untuk pemilik usaha: ringkasan buku penjualan 2026, pemantauan 
 
 Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik.
 
-Tab dan pilihan bulan di halaman Buku tersimpan di alamat, jadi tautan bisa langsung membuka bagian tertentu, misalnya `/?tab=Harga` atau `/?periode=Juni+2026&tab=Stok+keluar`. Halaman Pantau juga, misalnya `/pantau?rentang=1+tahun&satuan=kg&tab=Penjualan&ukuran=Pendapatan`. Halaman Buku adalah halaman utama, jadi alamatnya `/`, bukan `/buku`.
+Tab dan pilihan bulan di halaman Buku tersimpan di alamat, jadi tautan bisa langsung membuka bagian tertentu, misalnya `/?tab=Harga` atau `/?periode=Juni+2026&tab=Stok+keluar`. Halaman Pantau dan Perkiraan juga, misalnya `/pantau?rentang=1+tahun&satuan=kg&tab=Penjualan&ukuran=Pendapatan` atau `/perkiraan?satuan=kg`. Halaman Buku adalah halaman utama, jadi alamatnya `/`, bukan `/buku`.
 
 ## Sumber data (dibaca langsung dari repo, tanpa salinan)
 

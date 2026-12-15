@@ -69,6 +69,11 @@ def tanggal(ts) -> str:
     return f"{ts.day} {NAMA_BULAN[ts.month]} {ts.year}"
 
 
+def tanggal_singkat(ts) -> str:
+    """Tanggal ringkas untuk kartu KPI, misalnya 8 Jan 2027."""
+    return f"{ts.day} {NAMA_BULAN[ts.month][:3]} {ts.year}"
+
+
 def pasang_template() -> None:
     """Satu template Plotly untuk semua grafik: font, pemisah angka Indonesia, dan warna."""
     template = go.layout.Template()
