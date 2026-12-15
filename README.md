@@ -292,7 +292,7 @@ RMSE, bias, WAPE, dan R² untuk semua kombinasi ada di `models/dashboard/evaluas
 - Untuk dipakai pada penjualan nyata, model perlu dilatih ulang dengan transaksi bertanggal dari aplikasi, minimal beberapa musim.
 
 ## 11. Tautan Model ML
-- **Unduh model:** [model_permintaan_ikan.joblib di Google Drive](TAUTAN_GOOGLE_DRIVE) *(tautan diisi setelah model diunggah; akses lihat dan unduh diberikan ke `capstone@student.devacademy.id`)*
+- **Unduh model:** [model_permintaan_ikan.joblib di Google Drive](https://drive.google.com/drive/folders/1utuacSj0HO0M1iZj-1p7TaUJCfNGYqKx?usp=sharing)
 - File yang sama ada di `models/model_permintaan_ikan.joblib` karena dibaca dasbor.
 - Memuat model butuh `scikit-learn==1.6.1` dan `joblib==1.6.0` (sudah ada di `requirements.txt`):
 
