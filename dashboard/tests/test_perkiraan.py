@@ -34,3 +34,23 @@ def test_hari_stok_habis_interpolasi_dan_cukup():
     assert pk.hari_stok_habis(contoh, 5.0, "kg") == 3.5
     assert pk.hari_stok_habis(contoh, 50.0, "kg") is None
     assert pk.hari_stok_habis(contoh, 0.0, "kg") == 0.0
+
+
+def test_hari_stok_habis_dengan_panen_rencana():
+    contoh = pd.DataFrame({"horizon_hari": [7, 14, 21, 28], "kg": [10.0, 20.0, 30.0, 40.0]})
+    # Stok 15 habis hari 10,5; panen 10 di hari 7 menggeser habis ke hari 17,5.
+    assert pk.hari_stok_habis(contoh, 15.0, "kg", panen=10.0, hari_panen=7) == 17.5
+    # Panen yang datang setelah stok habis tidak mengubah hari habis pertama.
+    assert pk.hari_stok_habis(contoh, 15.0, "kg", panen=10.0, hari_panen=14) == 10.5
+    assert pk.hari_stok_habis(contoh, 15.0, "kg", panen=30.0, hari_panen=7) is None
+
+
+def test_rencana_mingguan_sisa_stok():
+    contoh = pd.DataFrame({"horizon_hari": [7, 14, 21, 28], "tanggal_akhir": pd.date_range("2027-01-01", periods=4,
+                                                                                             freq="7D"),
+                           "ekor": [38.0, 75.0, 103.0, 130.0]})
+    tanpa = pk.rencana_mingguan(contoh, 86.0, "ekor")
+    assert list(tanpa["terjual"]) == [38.0, 37.0, 28.0, 27.0]
+    assert list(tanpa["sisa"]) == [48.0, 11.0, -17.0, -44.0]
+    dengan = pk.rencana_mingguan(contoh, 86.0, "ekor", panen=50.0, minggu_panen=3)
+    assert list(dengan["sisa"]) == [48.0, 11.0, 33.0, 6.0]
