@@ -65,3 +65,52 @@ def test_ringkas_mingguan_menandai_minggu_tidak_penuh():
     # Data contoh berakhir Rabu 23 Des 2026, jadi minggu terakhir hanya berisi 3 hari.
     assert minggu["n_hari"].iloc[-1] == 3 and not minggu["penuh"].iloc[-1]
     assert minggu["penuh"].iloc[1:-1].all()
+
+
+def test_neraca_seluruh_data_sama_dengan_saldo_dan_transaksi_selesai():
+    harian, _ = dl.data_pantau()
+    nr = dl.neraca_stok(harian["tanggal"].min(), harian["tanggal"].max())
+    assert nr["awal_kg"] == 0 and nr["awal_ekor"] == 0
+    assert math.isclose(nr["masuk_kg"], 639.65, abs_tol=1e-6)
+    assert math.isclose(nr["terjual_kg"], harian["penjualan_kg"].sum(), abs_tol=1e-6)
+    assert nr["terjual_ekor"] == harian["penjualan_ekor"].sum()
+    assert len(dl.muat_transaksi_selesai()) == 269
+    assert nr["n_batal"] == 7
+    assert math.isclose(nr["akhir_kg"], 23.02, abs_tol=1e-6)
+    assert nr["akhir_ekor"] == 86
+
+
+def test_neraca_rentang_acak_cocok_dengan_stok_harian():
+    import numpy as np
+
+    harian, _ = dl.data_pantau()
+    mutasi = dl.muat_mutasi()
+    per_hari = harian.set_index("tanggal")
+    rng = np.random.default_rng(0)
+    for _ in range(100):
+        mulai, selesai = sorted(rng.choice(harian["tanggal"].to_numpy(), 2, replace=False))
+        mulai, selesai = pd.Timestamp(mulai), pd.Timestamp(selesai)
+        nr = dl.neraca_stok(mulai, selesai, mutasi)
+        assert math.isclose(nr["akhir_kg"], per_hari.loc[selesai, "stok_kg"], abs_tol=1e-6)
+        assert nr["akhir_ekor"] == per_hari.loc[selesai, "stok_ekor"]
+        rentang = per_hari.loc[mulai:selesai]
+        assert math.isclose(nr["terjual_kg"], rentang["penjualan_kg"].sum(), abs_tol=1e-6)
+
+
+def test_ringkas_bulanan_dan_pilihan_frekuensi():
+    harian, _ = dl.data_pantau()
+    bulanan = dl.ringkas_periode(harian, "bulanan")
+    assert math.isclose(bulanan["penjualan_kg"].sum(), harian["penjualan_kg"].sum(), abs_tol=1e-6)
+    assert bulanan["jumlah_transaksi"].sum() == 269
+    # Data mulai 3 Mar 2024 dan berakhir 23 Des 2026: dua bulan itu tidak penuh.
+    tidak_penuh = bulanan.loc[~bulanan["penuh"], "mulai"].dt.strftime("%Y-%m").tolist()
+    assert tidak_penuh == ["2024-03", "2026-12"]
+    assert [dl.frekuensi_otomatis(n) for n in (30, 45, 46, 365, 367)] == [
+        "harian", "harian", "mingguan", "mingguan", "bulanan"]
+
+
+def test_cara_pengambilan_hanya_transaksi_selesai():
+    harian, _ = dl.data_pantau()
+    ambil = dl.cara_pengambilan(harian["tanggal"].min(), harian["tanggal"].max())
+    assert ambil["transaksi"].sum() == 269
+    assert dict(zip(ambil["cara"], ambil["transaksi"])) == {"Ambil di lokasi": 165, "COD": 72, "Diantar": 32}

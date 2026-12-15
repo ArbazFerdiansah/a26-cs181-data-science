@@ -172,3 +172,106 @@ def ringkas_mingguan(harian: pd.DataFrame) -> pd.DataFrame:
     minggu["ada_stok"] = minggu["ada_stok"].astype(bool)
     minggu["penuh"] = minggu["n_hari"] == 7
     return minggu
+
+
+# ---------------------------------------------------------------------------
+# Neraca stok, ringkasan per periode, dan cara pengambilan (data contoh)
+# ---------------------------------------------------------------------------
+ZONA_WAKTU = "Asia/Jakarta"
+
+LABEL_CARA_AMBIL = {"lokasi": "Ambil di lokasi", "cod": "COD", "antar": "Diantar"}
+
+
+def muat_mutasi() -> pd.DataFrame:
+    df = pd.read_csv(DATA_DIR / "sintetis" / "mutasi_stok.csv",
+                     usecols=["waktu", "jenis", "perubahan_kg", "perubahan_ekor", "saldo_kg", "saldo_ekor"])
+    df["waktu"] = pd.to_datetime(df["waktu"]).dt.tz_convert(ZONA_WAKTU).dt.tz_localize(None)
+    df["tanggal"] = df["waktu"].dt.normalize()
+    return df.sort_values("waktu", kind="stable").reset_index(drop=True)
+
+
+def neraca_stok(mulai: pd.Timestamp, selesai: pd.Timestamp, mutasi: pd.DataFrame | None = None) -> dict:
+    """Stok awal, arus masuk-keluar, dan stok akhir untuk tanggal mulai sampai selesai (inklusif).
+
+    Terjual dihitung bersih: mutasi terjual ditambah pengembalian stok dari transaksi batal, sehingga
+    sama dengan transaksi selesai.
+    """
+    m = muat_mutasi() if mutasi is None else mutasi
+    sebelum = m[m["tanggal"] < mulai]
+    dalam = m[(m["tanggal"] >= mulai) & (m["tanggal"] <= selesai)]
+    awal_kg = float(sebelum["saldo_kg"].iloc[-1]) if len(sebelum) else 0.0
+    awal_ekor = float(sebelum["saldo_ekor"].iloc[-1]) if len(sebelum) else 0.0
+
+    def jumlah(*jenis: str) -> tuple[float, float]:
+        bagian = dalam[dalam["jenis"].isin(jenis)]
+        return round(float(bagian["perubahan_kg"].sum()), 2), float(bagian["perubahan_ekor"].sum())
+
+    masuk = jumlah("masuk")
+    terjual = jumlah("terjual", "batal_transaksi")
+    mati = jumlah("kematian")
+    koreksi = jumlah("koreksi")
+    akhir_kg = round(awal_kg + masuk[0] + terjual[0] + mati[0] + koreksi[0], 2)
+    akhir_ekor = awal_ekor + masuk[1] + terjual[1] + mati[1] + koreksi[1]
+    return {
+        "awal_kg": awal_kg, "awal_ekor": awal_ekor,
+        "masuk_kg": masuk[0], "masuk_ekor": masuk[1],
+        "terjual_kg": -terjual[0], "terjual_ekor": -terjual[1],
+        "mati_kg": -mati[0], "mati_ekor": -mati[1],
+        "koreksi_kg": koreksi[0], "koreksi_ekor": koreksi[1],
+        "akhir_kg": akhir_kg, "akhir_ekor": akhir_ekor,
+        "n_batal": int((dalam["jenis"] == "batal_transaksi").sum()),
+    }
+
+
+def ringkas_periode(harian: pd.DataFrame, frekuensi: str) -> pd.DataFrame:
+    """Ringkasan harian, mingguan (Senin–Minggu), atau bulanan dari data harian dalam satu rentang.
+
+    frekuensi: "harian", "mingguan", atau "bulanan". Kolom: mulai (hari pertama periode), akhir,
+    penjualan_kg, penjualan_ekor, pendapatan_rp, jumlah_transaksi, n_hari (hari yang masuk rentang),
+    penuh (seluruh hari periode masuk rentang), ada_stok (ada stok atau penjualan di periode itu).
+    """
+    df = harian.set_index("tanggal").copy()
+    df["_ada"] = (df["stok_kg"] > 0) | (df["penjualan_kg"] > 0)
+    aturan = {"harian": "D", "mingguan": "W-SUN", "bulanan": "MS"}[frekuensi]
+    kelompok = df.resample(aturan)
+    hasil = kelompok.agg({
+        "penjualan_kg": "sum", "penjualan_ekor": "sum", "pendapatan_rp": "sum", "jumlah_transaksi": "sum",
+        "_ada": "any",
+    })
+    hasil["n_hari"] = kelompok["penjualan_kg"].count()
+    hasil = hasil.rename(columns={"_ada": "ada_stok"}).reset_index()
+    if frekuensi == "harian":
+        hasil["mulai"] = hasil["akhir"] = hasil["tanggal"]
+        hasil["panjang"] = 1
+    elif frekuensi == "mingguan":
+        hasil["akhir"] = hasil["tanggal"]
+        hasil["mulai"] = hasil["tanggal"] - pd.Timedelta(days=6)
+        hasil["panjang"] = 7
+    else:
+        hasil["mulai"] = hasil["tanggal"]
+        hasil["akhir"] = hasil["tanggal"] + pd.offsets.MonthEnd(0)
+        hasil["panjang"] = hasil["tanggal"].dt.days_in_month
+    hasil["ada_stok"] = hasil["ada_stok"].astype(bool)
+    hasil["penuh"] = hasil["n_hari"] == hasil["panjang"]
+    return hasil.drop(columns=["tanggal", "panjang"])
+
+
+def frekuensi_otomatis(jumlah_hari: int) -> str:
+    """Harian sampai 45 hari, mingguan sampai satu tahun, selebihnya bulanan."""
+    if jumlah_hari <= 45:
+        return "harian"
+    if jumlah_hari <= 366:
+        return "mingguan"
+    return "bulanan"
+
+
+def cara_pengambilan(mulai: pd.Timestamp, selesai: pd.Timestamp) -> pd.DataFrame:
+    """Jumlah transaksi selesai per cara pengambilan dalam rentang tanggal."""
+    df = pd.read_csv(DATA_DIR / "sintetis" / "transaksi.csv",
+                     usecols=["tanggal_transaksi", "status", "metode_pengambilan"])
+    df["tanggal"] = pd.to_datetime(df["tanggal_transaksi"], errors="coerce").dt.normalize()
+    df = df[df["status"].astype(str).str.strip().str.lower().eq("selesai")
+            & df["tanggal"].between(mulai, selesai)]
+    hitung = (df["metode_pengambilan"].astype(str).str.strip().str.lower()
+              .value_counts().reindex(list(LABEL_CARA_AMBIL), fill_value=0))
+    return pd.DataFrame({"cara": [LABEL_CARA_AMBIL[k] for k in hitung.index], "transaksi": hitung.to_numpy()})
