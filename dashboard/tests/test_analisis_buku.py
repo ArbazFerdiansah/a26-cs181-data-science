@@ -59,3 +59,18 @@ def test_catatan_angka_tertulis_berbeda_tetap_ada():
     df = _penjualan()
     catatan = df.loc[df["id_penjualan"] == "PJ018", "catatan_cleaning"].iloc[0]
     assert "323.000" in catatan
+
+
+def test_temuan_utama_ringkas_saran_pemilik_dan_rincian_lengkap():
+    temuan = ab.temuan_utama(_penjualan(), dl.muat_harga_pasar())
+    assert [t["judul"] for t in temuan] == ["Penjualan", "Harga", "Pembelian", "Stok", "Pencatatan"]
+    for t in temuan:
+        # Ringkas dan saran masing-masing satu kalimat.
+        for kunci in ("ringkas", "saran"):
+            assert t[kunci].endswith(".") and ". " not in t[kunci], (t["judul"], kunci)
+        # Saran adalah tindakan pemilik sendiri, bukan permintaan fitur ke tim aplikasi.
+        assert not any(k in t["saran"] for k in ("Wajibkan", "Sediakan", "aplikasi")), t["judul"]
+    rincian = {t["judul"]: t["rincian"] for t in temuan}
+    assert "hal. 1 baris 9" in rincian["Harga"] and "hal. 2 baris 10" in rincian["Harga"]
+    assert "hal. 6 baris 13" in rincian["Stok"] and "hal. 5 baris 12" in rincian["Stok"]
+    assert "10 dari 72" in rincian["Pencatatan"]

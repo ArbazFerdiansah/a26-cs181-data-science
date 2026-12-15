@@ -112,8 +112,12 @@ def kualitas(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(baris)
 
 
-def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[tuple[str, str, str]]:
-    """Lima kalimat (label, temuan, saran) untuk kotak Temuan utama, semuanya dihitung dari data."""
+def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[dict[str, str]]:
+    """Lima temuan untuk kotak Temuan utama, semuanya dihitung dari data.
+
+    Tiap temuan: judul, ringkas (satu kalimat), saran (tindakan pemilik sendiri), rincian (teks lengkap
+    dengan angka dan rujukan halaman/baris buku), dan tab (tab halaman Buku yang memuat grafiknya).
+    """
     import tampilan as tp
 
     periode = sorted(df["periode"].unique())
@@ -125,34 +129,47 @@ def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[tuple[str, str, 
 
     naik_uang = b["total_uang_rp"] / a["total_uang_rp"] - 1
     naik_harga = b["harga_tertimbang_rp"] / a["harga_tertimbang_rp"] - 1
-    hasil.append((
-        "Penjualan",
-        f"{nb}: {b['jumlah_transaksi']} transaksi dan {tp.rupiah_singkat(b['total_uang_rp'])}, "
+    hasil.append(dict(
+        judul="Penjualan",
+        ringkas=f"{nb}: {b['jumlah_transaksi']} transaksi dan {tp.rupiah_singkat(b['total_uang_rp'])}, "
+                f"{'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100)}% dari {na}; belanja yang "
+                f"umum {tp.rupiah(b['median_uang_per_transaksi_rp'])} per transaksi.",
+        saran="Saat menilai penjualan, lihat belanja yang umum per transaksi, bukan rata-ratanya saja.",
+        tab="Ringkasan",
+        rincian=f"{nb}: {b['jumlah_transaksi']} transaksi dan {tp.rupiah_singkat(b['total_uang_rp'])}, "
         f"{'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100)}% dari {na}, terutama karena harga "
         f"per kg {'naik' if naik_harga >= 0 else 'turun'} {tp.angka(abs(naik_harga) * 100)}%. Belanja yang umum "
         f"{tp.rupiah(b['median_uang_per_transaksi_rp'])} per transaksi, jauh di bawah rata-ratanya "
         f"{tp.rupiah(b['rata_uang_per_transaksi_rp'])} karena ada beberapa pembelian besar.",
-        "Pakai angka belanja yang umum (tengah) untuk gambaran pembeli sehari-hari, bukan rata-rata saja.",
     ))
 
     harga = harga_transaksi(df)
     luar = harga[harga["harga_di_luar_iqr"].astype(bool)]
-    posisi = ""
+    posisi, ringkas_harga = "", ""
     if akhir in set(pasar["periode"]):
         ps = pasar.set_index("periode").loc[akhir]
         di_dalam = ps["min_rp"] <= b["harga_median_rp"] <= ps["max_rp"]
         posisi = (f" Harga tengah {nb} {tp.rupiah(b['harga_median_rp'])}/kg, "
                   f"{'masih di dalam' if di_dalam else 'di luar'} rentang harga eceran pasar Jombang "
                   f"({tp.rupiah(ps['min_rp'])}–{tp.rupiah(ps['max_rp'])}).")
+        ringkas_harga = (f"Harga tengah {nb} {tp.rupiah(b['harga_median_rp'])}/kg, "
+                         f"{'masih di dalam' if di_dalam else 'di luar'} rentang harga pasar Jombang")
     if len(luar):
         bulan_luar = sorted(luar["periode"].unique())
         daftar = ", ".join(luar["ref"])
         teks_luar = (f"{len(luar)} transaksi {' dan '.join(tp.nama_periode(p).split()[0] for p in bulan_luar)} "
                      f"harganya jauh di atas harga umum ({daftar}); menurut UMKM karena biaya COD/ongkir.")
+        ringkas_luar = (f"{len(luar)} transaksi {' dan '.join(tp.nama_periode(p).split()[0] for p in bulan_luar)} "
+                        "jauh lebih mahal, menurut UMKM karena ongkir")
     else:
         teks_luar = "Tidak ada transaksi yang harganya jauh dari harga umum."
-    hasil.append(("Harga", (posisi.strip() + " " + teks_luar).strip(),
-                  "Catat ongkir terpisah dari harga ikan, supaya harga ikan bisa dibandingkan dengan pasar."))
+        ringkas_luar = "tidak ada transaksi yang harganya jauh dari harga umum"
+    ringkas = f"{ringkas_harga}; {ringkas_luar}." if ringkas_harga else f"{ringkas_luar[0].upper()}{ringkas_luar[1:]}."
+    hasil.append(dict(
+        judul="Harga", ringkas=ringkas,
+        saran="Saat mencatat penjualan COD atau antar, tulis ongkirnya terpisah dari harga ikan.",
+        tab="Harga", rincian=(posisi.strip() + " " + teks_luar).strip(),
+    ))
 
     dist = dl.distribusi_berat(df)
     umum = dist.groupby("kelompok_berat", observed=False)["jumlah_transaksi"].sum()
@@ -164,34 +181,48 @@ def temuan_utama(df: pd.DataFrame, pasar: pd.DataFrame) -> list[tuple[str, str, 
         nilai = ind[p]["ekor_per_kg"]
         ket = "sesuai" if lo <= nilai <= hi else ("lebih kecil dari" if nilai > hi else "lebih besar dari")
         ukuran.append(f"{tp.nama_periode(p).split()[0]} {tp.angka(nilai, 2)} ekor/kg ({ket} ukuran 3–4 ekor/kg)")
-    hasil.append((
-        "Pembelian",
-        f"Pembelian paling sering {kelompok} ({tp.angka(persen_umum * 100)}% transaksi). Ukuran ikan: "
-        + "; ".join(ukuran) + ".",
-        "Sediakan pilihan cepat 1 kg dan 2 kg, dan sampaikan ukuran ikan sesuai stok yang sedang dijual.",
+    # Spasi dan tanda pisah tidak boleh memutus "1–2 kg" di layar sempit.
+    kelompok_utuh = str(kelompok).replace("–", "–\u2060").replace(" kg", "\u00a0kg")
+    nilai_akhir = ind[akhir]["ekor_per_kg"]
+    ket_akhir = ("sesuai" if lo <= nilai_akhir <= hi else "di luar")
+    hasil.append(dict(
+        judul="Pembelian",
+        ringkas=f"Pembeli paling sering mengambil {kelompok_utuh} ({tp.angka(persen_umum * 100)}% transaksi); ikan {nb} "
+                f"{tp.angka(nilai_akhir, 2)} ekor/kg, {ket_akhir} ukuran 3–4 ekor/kg.",
+        saran="Saat menawarkan ikan, sebutkan ukurannya (berapa ekor per kg) sesuai stok yang sedang dijual.",
+        tab="Pembelian",
+        rincian=f"Pembelian paling sering {kelompok} ({tp.angka(persen_umum * 100)}% transaksi). Ukuran ikan: "
+                + "; ".join(ukuran) + ".",
     ))
 
     keluar = stok_keluar(df)
     habis = titik_habis(df, akhir)
     ditulis = keluar[(keluar["periode"] == akhir) & keluar["tertulis_habis"].astype(bool)]
-    hasil.append((
-        "Stok",
-        f"Stok keluar {nb} {tp.angka(b['total_ekor'])} ekor ({tp.angka(b['total_kg'], 1)} kg) dan tercatat habis "
+    hasil.append(dict(
+        judul="Stok",
+        ringkas=f"{nb} terjual {tp.angka(b['total_ekor'])} ekor ({tp.angka(b['total_kg'], 1)} kg) sampai stok habis "
+                f"setelah transaksi ke-{int(habis['urutan'])}.",
+        saran="Catat setiap ikan yang masuk ke kolam penjualan dan saat stok benar-benar habis.",
+        tab="Stok keluar",
+        rincian=f"Stok keluar {nb} {tp.angka(b['total_ekor'])} ekor ({tp.angka(b['total_kg'], 1)} kg) dan tercatat habis "
         f"setelah transaksi ke-{int(habis['urutan'])} ({habis['ref']}). Tulisan \"habis\" di "
         f"{len(ditulis)} baris lain ({', '.join(ditulis['ref'])}) belum jelas artinya karena penjualan masih berlanjut.",
-        "Catat stok masuk ke kolam penjualan dan saat stok benar-benar habis.",
     ))
 
     kual = kualitas(df)
     total_tidak = int(kual["tidak_lengkap"].sum())
     total = int(kual["transaksi"].sum())
     terburuk = kual.loc[kual["persen_lengkap"].idxmin()]
-    hasil.append((
-        "Pencatatan",
-        f"{total_tidak} dari {total} transaksi ({tp.angka(total_tidak / total * 100, 1)}%) tidak lengkap, paling "
+    hasil.append(dict(
+        judul="Pencatatan",
+        ringkas=f"{total_tidak} dari {total} transaksi ({tp.angka(total_tidak / total * 100, 1)}%) tidak lengkap, "
+                "paling sering beratnya kosong.",
+        saran="Catat setiap penjualan lewat web supaya ekor, berat, dan uang selalu lengkap, dan biarkan web yang "
+              "menghitung totalnya.",
+        tab="Pencatatan",
+        rincian=f"{total_tidak} dari {total} transaksi ({tp.angka(total_tidak / total * 100, 1)}%) tidak lengkap, paling "
         f"banyak beratnya kosong ({int(kual['berat_kosong'].sum())} transaksi; "
         f"{tp.nama_periode(terburuk['periode']).split()[0]} {int(terburuk['tidak_lengkap'])} dari "
         f"{int(terburuk['transaksi'])}). Subtotal ekor tulisan tangan meleset sampai 10 ekor.",
-        "Wajibkan isian ekor, berat, dan uang di aplikasi, dan biarkan aplikasi menghitung subtotal.",
     ))
     return hasil
