@@ -10,6 +10,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+import analisis_buku as ab
 import data_loader as dl
 import perkiraan as pk
 import tampilan as tp
@@ -29,7 +30,8 @@ TEMPLATE_CSV = dl.REPO_ROOT / "dashboard" / "templates" / "template_transaksi_um
 # ---------------------------------------------------------------------------
 # Komponen kecil
 # ---------------------------------------------------------------------------
-def label_sumber(jenis: str) -> None:
+def label_sumber(*jenis: str) -> None:
+    """Satu baris label sumber data; beberapa label ditampilkan berdampingan."""
     pilihan = {
         "asli": ("Data asli · buku penjualan UMKM", "green"),
         "publik": ("Data publik · FishInfo Jatim", "blue"),
@@ -37,8 +39,7 @@ def label_sumber(jenis: str) -> None:
         "model": ("Hasil model · dilatih dan diuji pada data contoh", "violet"),
         "unggahan": ("Data unggahan · belum diverifikasi", "gray"),
     }
-    teks, warna = pilihan[jenis]
-    st.badge(teks, color=warna)
+    st.markdown(" ".join(f":{pilihan[j][1]}-badge[{pilihan[j][0]}]" for j in jenis))
 
 
 def grafik(fig: go.Figure, tinggi: int = 340) -> None:
@@ -105,128 +106,290 @@ def halaman_buku() -> None:
     penjualan, pasar = data_buku()
     periode_ada = sorted(penjualan["periode"].unique())
     nama = {p: tp.nama_periode(p) for p in periode_ada}
-    pilihan = [nama[p] for p in periode_ada] + ["Keduanya"]
-    dipilih = st.segmented_control("Periode", pilihan, default=nama[periode_ada[-1]], key="periode_buku")
-    dipilih = dipilih or nama[periode_ada[-1]]
+    bulan = {p: nama[p].split()[0] for p in periode_ada}
 
+    # Temuan utama: jawaban singkat P1–P6 beserta saran, supaya terbaca tanpa membuka tab.
+    with st.container(border=True):
+        st.markdown("**Temuan utama dari buku**")
+        for judul, temuan, saran in ab.temuan_utama(penjualan, pasar):
+            st.markdown(f"**{judul}.** {temuan}  \n:material/lightbulb: Saran: {saran}")
+    awal = ab.keterangan_awal_februari()
+    if awal:
+        st.caption(f"Judul halaman pertama buku Februari bertuliskan \"{awal}\", jadi catatan Februari kemungkinan "
+                   "baru dimulai tanggal itu dan belum tentu mewakili sebulan penuh. Buku hanya mencatat dua bulan "
+                   "ini, jadi perbandingan dibaca antar-bulan, bukan tren.")
+
+    pilihan = [nama[p] for p in periode_ada] + ["Keduanya"]
+    dipilih = st.segmented_control("Periode", pilihan, default=nama[periode_ada[-1]], key="periode",
+                                   bind="query-params") or nama[periode_ada[-1]]
     if dipilih == "Keduanya":
-        data = penjualan
-        pembanding = None
+        data, kode, pembanding = penjualan, None, None
     else:
         kode = next(p for p, n in nama.items() if n == dipilih)
         data = penjualan[penjualan["periode"] == kode]
         idx = periode_ada.index(kode)
         pembanding = penjualan[penjualan["periode"] == periode_ada[idx - 1]] if idx > 0 else None
-
     ind = dl.hitung_indikator(data)
     lama = dl.hitung_indikator(pembanding) if pembanding is not None else None
-    ket = f"dari {tp.nama_periode(periode_ada[periode_ada.index(kode) - 1])}" if lama else ""
+    ket = f"dari {nama[periode_ada[periode_ada.index(kode) - 1]]}" if lama else ""
 
     def d(kunci: str) -> str | None:
         return perubahan(ind[kunci], lama[kunci], ket) if lama else None
 
-    b1, b2 = st.columns(2)
+    b1, b2, b3 = st.columns(3)
     kpi(b1, "Uang masuk", tp.rupiah(ind["total_uang_rp"]), d("total_uang_rp"),
         "Jumlah semua uang masuk yang tercatat di buku.")
-    kpi(b2, "Ikan terjual (kg)", f"{tp.angka(ind['total_kg'], 1)} kg", d("total_kg"),
+    kpi(b2, "Jumlah transaksi", tp.angka(ind["jumlah_transaksi"]), d("jumlah_transaksi"),
+        "Banyaknya baris penjualan di buku.")
+    kpi(b3, "Belanja umum per transaksi", tp.rupiah(ind["median_uang_per_transaksi_rp"]),
+        d("median_uang_per_transaksi_rp"),
+        f"Nilai tengah (median) uang per transaksi. Rata-ratanya {tp.rupiah(ind['rata_uang_per_transaksi_rp'])}, "
+        "lebih tinggi karena ada beberapa pembelian besar.")
+    b4, b5, b6 = st.columns(3)
+    kpi(b4, "Ikan terjual (kg)", f"{tp.angka(ind['total_kg'], 1)} kg", d("total_kg"),
         "Dari transaksi yang beratnya tercatat.")
-    b3, b4 = st.columns(2)
     bantuan_ekor = "Dari transaksi yang jumlah ekornya tercatat."
     if lama:
         bantuan_ekor += (f" Naik-turunnya tidak diwarnai karena jumlah ekor ikut ukuran ikan: "
                          f"{tp.angka(ind['ekor_per_kg'], 2)} ekor/kg dibanding {tp.angka(lama['ekor_per_kg'], 2)} "
                          f"ekor/kg {ket}. Ikan lebih besar berarti ekor lebih sedikit untuk berat yang sama.")
-    kpi(b3, "Ikan terjual (ekor)", f"{tp.angka(ind['total_ekor'])} ekor", d("total_ekor"), bantuan_ekor,
+    kpi(b5, "Ikan terjual (ekor)", f"{tp.angka(ind['total_ekor'])} ekor", d("total_ekor"), bantuan_ekor,
         warna_delta="off")
-    kpi(b4, "Harga rata-rata per kg", tp.rupiah(ind["harga_tertimbang_rp"]), d("harga_tertimbang_rp"),
+    kpi(b6, "Harga rata-rata per kg", tp.rupiah(ind["harga_tertimbang_rp"]), d("harga_tertimbang_rp"),
         "Uang masuk dibagi berat, dari transaksi yang berat dan uangnya tercatat.")
-    kaki(
-        f"{ind['jumlah_transaksi']} transaksi, {ind['transaksi_lengkap']} di antaranya tercatat lengkap "
-        "(ekor, berat, dan uang). Buku hanya mencatat dua bulan ini, jadi perbandingan dibaca antar-bulan, "
-        "bukan tren."
-    )
+    kaki(f"{ind['jumlah_transaksi']} transaksi, {ind['transaksi_lengkap']} di antaranya tercatat lengkap "
+         "(ekor, berat, dan uang).")
 
+    tab = st.tabs(["Ringkasan", "Harga", "Pembelian", "Stok keluar", "Pencatatan"], key="tab", bind="query-params")
     per_bulan = {p: dl.hitung_indikator(g) for p, g in penjualan.groupby("periode")}
-    label_bulan = [tp.nama_periode(p) for p in per_bulan]
+    a, b = periode_ada[0], periode_ada[-1]
+    warna_bulan = {a: tp.WARNA_TERJUAL_MUDA, b: tp.WARNA_TERJUAL}
 
-    # Grafik 1: uang masuk dan berat per bulan
-    awal, akhir = per_bulan[periode_ada[0]], per_bulan[periode_ada[-1]]
-    naik_uang = akhir["total_uang_rp"] / awal["total_uang_rp"] - 1
-    st.markdown(
-        f"#### Uang masuk {'naik' if naik_uang >= 0 else 'turun'} {tp.angka(abs(naik_uang) * 100, 0)}% "
-        f"dari {label_bulan[0]} ke {label_bulan[-1]}, berat terjual hampir sama"
-    )
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Uang masuk", "Berat terjual"), horizontal_spacing=0.12)
-    uang = [v["total_uang_rp"] for v in per_bulan.values()]
-    kg = [v["total_kg"] for v in per_bulan.values()]
-    fig.add_bar(x=label_bulan, y=uang, marker_color=tp.WARNA_TERJUAL, text=[tp.rupiah(v) for v in uang],
-                textposition="outside", hovertemplate="%{x}: Rp%{y:,.0f}<extra></extra>", row=1, col=1)
-    fig.add_bar(x=label_bulan, y=kg, marker_color=tp.WARNA_UTAMA, text=[f"{tp.angka(v, 1)} kg" for v in kg],
-                textposition="outside", hovertemplate="%{x}: %{y:,.1f} kg<extra></extra>", row=1, col=2)
-    fig.update_yaxes(rangemode="tozero", showticklabels=False, range=[0, max(uang) * 1.2], row=1, col=1)
-    fig.update_yaxes(rangemode="tozero", showticklabels=False, range=[0, max(kg) * 1.2], row=1, col=2)
-    fig.update_layout(showlegend=False)
-    grafik(fig, 320)
+    with tab[0]:
+        if tab[0].open is not False:
+            ukuran = [("Jumlah transaksi", "jumlah_transaksi", lambda v: tp.angka(v)),
+                      ("Uang masuk", "total_uang_rp", tp.rupiah),
+                      ("Harga rata-rata per kg", "harga_tertimbang_rp", tp.rupiah),
+                      ("Berat terjual", "total_kg", lambda v: f"{tp.angka(v, 1)} kg"),
+                      ("Ekor terjual", "total_ekor", lambda v: f"{tp.angka(v)} ekor")]
+            ubah = [(lbl, per_bulan[b][k] / per_bulan[a][k] - 1, f(per_bulan[a][k]), f(per_bulan[b][k]))
+                    for lbl, k, f in ukuran]
+            st.markdown(f"#### {bulan[b]} dibanding {bulan[a]}: transaksi lebih banyak, ikan lebih besar, "
+                        "harga per kg naik")
+            fig = go.Figure()
+            fig.add_bar(y=[u[0] for u in ubah][::-1], x=[u[1] * 100 for u in ubah][::-1], orientation="h",
+                        marker_color=tp.WARNA_TERJUAL, text=[tp.persen(u[1]) for u in ubah][::-1],
+                        textposition="outside", cliponaxis=False,
+                        customdata=[[u[2], u[3]] for u in ubah][::-1],
+                        hovertemplate=f"%{{y}}<br>{bulan[a]}: %{{customdata[0]}}<br>{bulan[b]}: "
+                                      "%{customdata[1]}<extra></extra>")
+            lebar = max(abs(u[1]) for u in ubah) * 100 * 1.3
+            fig.add_vline(x=0, line_color="#57534e", line_width=1)
+            fig.update_layout(xaxis=dict(range=[-lebar * 0.4, lebar], ticksuffix="%", title=None),
+                              yaxis=dict(title=None), showlegend=False)
+            grafik(fig, 300)
+            kaki("Uang masuk naik terutama karena harga per kg naik. Jumlah ekor turun karena ikan "
+                 f"{bulan[b]} lebih besar, bukan karena penjualan turun. Arahkan kursor ke batang untuk melihat "
+                 "angka kedua bulan.")
 
-    # Grafik 2: harga Mang Ujang vs harga pasar
-    pasar = pasar[pasar["periode"].isin(periode_ada)].set_index("periode")
-    harga_umkm = [per_bulan[p]["harga_tertimbang_rp"] for p in periode_ada]
-    terakhir = periode_ada[-1]
-    if terakhir in pasar.index:
-        selisih = per_bulan[terakhir]["harga_tertimbang_rp"] - pasar.loc[terakhir, "median_rp"]
-        posisi = "di bawah" if selisih < 0 else "di atas"
-        st.markdown(
-            f"#### {tp.nama_periode(terakhir)}: harga Mang Ujang {tp.rupiah(abs(selisih))}/kg {posisi} "
-            "harga umum pasar Jombang"
-        )
-    else:
-        st.markdown("#### Harga Mang Ujang dibanding harga pasar Jombang")
-    label_sumber("publik")
-    fig = go.Figure()
-    fig.add_bar(name="Harga Mang Ujang (rata-rata per kg)", x=label_bulan, y=harga_umkm,
-                marker_color=tp.WARNA_TERJUAL, text=[tp.rupiah(v) for v in harga_umkm], textposition="inside",
-                insidetextanchor="middle", textfont_color="white",
-                hovertemplate="%{x}: Rp%{y:,.0f}/kg<extra>Mang Ujang</extra>")
-    median_pasar = [pasar.loc[p, "median_rp"] if p in pasar.index else np.nan for p in periode_ada]
-    atas = [pasar.loc[p, "max_rp"] - pasar.loc[p, "median_rp"] if p in pasar.index else 0 for p in periode_ada]
-    bawah = [pasar.loc[p, "median_rp"] - pasar.loc[p, "min_rp"] if p in pasar.index else 0 for p in periode_ada]
-    fig.add_bar(name="Harga pasar Jombang (median, garis = rentang)", x=label_bulan, y=median_pasar,
-                marker_color=tp.WARNA_PASAR, text=[tp.rupiah(v) for v in median_pasar], textposition="inside",
-                insidetextanchor="middle", textfont_color="white",
-                error_y=dict(type="data", symmetric=False, array=atas, arrayminus=bawah, color="#57534e"),
-                hovertemplate="%{x}: Rp%{y:,.0f}/kg<extra>Pasar Jombang</extra>")
-    fig.update_layout(barmode="group", yaxis=dict(showticklabels=False, range=[0, max(pasar["max_rp"].max(), max(harga_umkm)) * 1.2]))
-    grafik(fig, 340)
-    kaki("Harga pasar: median harga eceran gurami Kabupaten Jombang di FishInfo Jatim (diakses 28 Nov 2026), "
-         "4 catatan per bulan. Data pasar disimpan terpisah dan tidak digabung dengan data UMKM.")
+    with tab[1]:
+        if tab[1].open:
+            harga = ab.harga_transaksi(penjualan)
+            ps = pasar[pasar["periode"].isin(periode_ada)].set_index("periode")
+            if b in ps.index:
+                di_dalam = ps.loc[b, "min_rp"] <= per_bulan[b]["harga_median_rp"] <= ps.loc[b, "max_rp"]
+                st.markdown(f"#### {bulan[b]}: harga tengah {tp.rupiah(per_bulan[b]['harga_median_rp'])}/kg, "
+                            f"{'di dalam' if di_dalam else 'di luar'} rentang harga pasar Jombang")
+            label_sumber("asli", "publik")
+            rng = np.random.default_rng(7)
+            sudah: set[str] = set()
+            fig = go.Figure()
+            for i, p in enumerate(periode_ada):
+                g = harga[harga["periode"] == p]
+                if p in ps.index:
+                    fig.add_shape(type="rect", x0=i - 0.42, x1=i + 0.42, y0=ps.loc[p, "min_rp"], y1=ps.loc[p, "max_rp"],
+                                  fillcolor="rgba(180,83,9,0.12)", line_width=0, layer="below")
+                    fig.add_shape(type="line", x0=i - 0.42, x1=i + 0.42, y0=ps.loc[p, "median_rp"],
+                                  y1=ps.loc[p, "median_rp"], line=dict(color=tp.WARNA_PASAR, dash="dash", width=1.5))
+                for y0, gaya in ((g["batas_bawah"].iloc[0], "dot"), (g["batas_atas"].iloc[0], "dot")):
+                    fig.add_shape(type="line", x0=i - 0.3, x1=i + 0.3, y0=y0, y1=y0,
+                                  line=dict(color=tp.WARNA_ABU, dash=gaya, width=1))
+                med = per_bulan[p]["harga_median_rp"]
+                fig.add_shape(type="line", x0=i - 0.3, x1=i + 0.3, y0=med, y1=med,
+                              line=dict(color=tp.WARNA_UTAMA, width=3))
+                x = i + rng.uniform(-0.18, 0.18, len(g))
+                luar = g["harga_di_luar_iqr"].astype(bool).to_numpy()
+                for mask, nama_seri, warna, simbol in ((~luar, "Transaksi", tp.WARNA_TERJUAL, "circle"),
+                                                      (luar, "Jauh dari harga umum", tp.WARNA_PERINGATAN, "diamond")):
+                    if mask.any():
+                        gg = g[mask]
+                        fig.add_scatter(x=x[mask], y=gg["harga_per_kg_rp"], mode="markers", name=nama_seri,
+                                        legendgroup=nama_seri, showlegend=nama_seri not in sudah,
+                                        marker=dict(color=warna, size=9 if simbol == "circle" else 12, symbol=simbol,
+                                                    line=dict(color="white", width=1)),
+                                        customdata=[[r, e, k, u] for r, e, k, u in zip(
+                                            gg["ref"], gg["jumlah_ekor"].fillna(0), gg["berat_kg"],
+                                            gg["uang_masuk_rp"])],
+                                        hovertemplate="%{customdata[0]}<br>Rp%{y:,.0f}/kg · %{customdata[2]} kg · "
+                                                      "Rp%{customdata[3]:,.0f}<extra></extra>")
+                        sudah.add(nama_seri)
+            fig.add_scatter(x=[None], y=[None], mode="lines", name="Harga tengah buku",
+                            line=dict(color=tp.WARNA_UTAMA, width=3))
+            fig.add_scatter(x=[None], y=[None], mode="lines", name="Batas wajar (IQR)",
+                            line=dict(color=tp.WARNA_ABU, dash="dot"))
+            fig.add_scatter(x=[None], y=[None], mode="lines", name="Pasar Jombang (median, pita = rentang)",
+                            line=dict(color=tp.WARNA_PASAR, dash="dash"))
+            fig.update_layout(xaxis=dict(tickvals=list(range(len(periode_ada))), ticktext=[nama[p] for p in periode_ada],
+                                         range=[-0.6, len(periode_ada) - 0.4], zeroline=False, showgrid=False),
+                              yaxis=dict(title="Rp per kg", tickformat=",.0f", rangemode="normal"))
+            grafik(fig, 380)
+            ringkas = pd.DataFrame([{
+                "Bulan": nama[p],
+                "Harga rata-rata": tp.rupiah(per_bulan[p]["harga_tertimbang_rp"]),
+                "Harga tengah": tp.rupiah(per_bulan[p]["harga_median_rp"]),
+                "Termurah–termahal": f"{tp.rupiah(per_bulan[p]['harga_min_rp'])}–{tp.rupiah(per_bulan[p]['harga_maks_rp'])}",
+                "Pasar Jombang (tengah, rentang)": (f"{tp.rupiah(ps.loc[p, 'median_rp'])} "
+                                                    f"({tp.rupiah(ps.loc[p, 'min_rp'])}–{tp.rupiah(ps.loc[p, 'max_rp'])})")
+                if p in ps.index else "–",
+            } for p in periode_ada])
+            st.dataframe(ringkas, hide_index=True, width="stretch")
+            luar = harga[harga["harga_di_luar_iqr"].astype(bool)]
+            if len(luar):
+                st.markdown(f"**{len(luar)} transaksi harganya jauh di atas harga umum bulannya** (di luar batas "
+                            "wajar IQR). Menurut UMKM, beda harga yang jauh dalam satu bulan berasal dari biaya "
+                            "COD/ongkir.")
+                st.dataframe(pd.DataFrame({
+                    "Di buku": luar["ref"], "Bulan": luar["periode"].map(bulan),
+                    "Ekor": luar["jumlah_ekor"].map(lambda v: tp.angka(v)),
+                    "Berat": luar["berat_kg"].map(lambda v: f"{tp.angka(v, 2)} kg"),
+                    "Uang": luar["uang_masuk_rp"].map(tp.rupiah),
+                    "Harga per kg": luar["harga_per_kg_rp"].map(tp.rupiah),
+                }), hide_index=True, width="stretch")
+            kaki("Harga tengah = harga yang paling umum (median). Batas wajar dihitung dengan metode IQR per bulan. "
+                 "Harga pasar: harga eceran gurami Kabupaten Jombang di FishInfo Jatim (diakses 28 Nov 2026), "
+                 "4 catatan per bulan, disimpan terpisah dan tidak digabung dengan data UMKM.")
 
-    # Grafik 3: ukuran pembelian
-    dist = dl.distribusi_berat(penjualan)
-    umum = dist.groupby("kelompok_berat", observed=False)["jumlah_transaksi"].sum().idxmax()
-    ekor_kg = [per_bulan[p]["ekor_per_kg"] for p in periode_ada]
-    st.markdown(
-        f"#### Pembelian paling sering {umum} per transaksi; ikan {label_bulan[-1]} lebih besar "
-        f"({tp.angka(ekor_kg[-1], 2)} ekor/kg dibanding {tp.angka(ekor_kg[0], 2)} ekor/kg)"
-        if ekor_kg[-1] < ekor_kg[0] else f"#### Pembelian paling sering {umum} per transaksi"
-    )
-    fig = go.Figure()
-    warna = [tp.WARNA_TERJUAL_MUDA, tp.WARNA_TERJUAL]
-    jumlah = dist.groupby("periode")["jumlah_transaksi"].sum()
-    tertinggi = 0.0
-    for i, p in enumerate(periode_ada):
-        bagian = dist[dist["periode"] == p]
-        pct = bagian["jumlah_transaksi"] / jumlah[p] * 100
-        tertinggi = max(tertinggi, float(pct.max()))
-        fig.add_bar(name=f"{tp.nama_periode(p)} ({jumlah[p]} transaksi)", x=bagian["kelompok_berat"].astype(str),
-                    y=pct, marker_color=warna[i % 2], text=[f"{tp.angka(v)}%" for v in pct], textposition="outside",
-                    customdata=bagian["jumlah_transaksi"],
-                    hovertemplate="%{x}: %{y:.0f}% (%{customdata} dari " + str(jumlah[p]) + " transaksi)<extra>"
-                                  + tp.nama_periode(p) + "</extra>")
-    fig.update_layout(barmode="group", xaxis_title="Berat ikan per transaksi", yaxis_title="Persen transaksi bulan itu",
-                      yaxis_range=[0, tertinggi * 1.25], yaxis_ticksuffix="%")
-    grafik(fig, 320)
-    kaki("Persen dihitung terhadap transaksi yang beratnya tercatat di bulan yang sama, karena jumlah transaksi "
-         "kedua bulan berbeda. Transaksi tanpa catatan berat tidak masuk grafik ini.")
+    with tab[2]:
+        if tab[2].open:
+            dist = dl.distribusi_berat(penjualan)
+            umum = dist.groupby("kelompok_berat", observed=False)["jumlah_transaksi"].sum().idxmax()
+            st.markdown(f"#### Pembelian paling sering {umum} per transaksi")
+            fig = go.Figure()
+            jumlah = dist.groupby("periode")["jumlah_transaksi"].sum()
+            tertinggi = 0.0
+            for p in periode_ada:
+                bagian = dist[dist["periode"] == p]
+                pct = bagian["jumlah_transaksi"] / jumlah[p] * 100
+                tertinggi = max(tertinggi, float(pct.max()))
+                fig.add_bar(name=f"{nama[p]} ({jumlah[p]} transaksi)", x=bagian["kelompok_berat"].astype(str),
+                            y=pct, marker_color=warna_bulan[p], text=[f"{tp.angka(v)}%" for v in pct],
+                            textposition="outside", customdata=bagian["jumlah_transaksi"],
+                            hovertemplate="%{x}: %{y:.0f}% (%{customdata} dari " + str(jumlah[p])
+                                          + " transaksi)<extra>" + nama[p] + "</extra>")
+            fig.update_layout(barmode="group", xaxis_title="Berat ikan per transaksi",
+                              yaxis_title="Persen transaksi bulan itu", yaxis_range=[0, tertinggi * 1.25],
+                              yaxis_ticksuffix="%")
+            grafik(fig, 320)
+            kaki("Persen dihitung terhadap transaksi yang beratnya tercatat di bulan yang sama, karena jumlah "
+                 "transaksi kedua bulan berbeda.")
+
+            ekor = ab.ekor_per_kg_transaksi(penjualan)
+            lo, hi = ab.UKURAN_UMKM
+            ket = [f"{bulan[p]} {tp.angka(per_bulan[p]['ekor_per_kg'], 2)}" for p in periode_ada]
+            st.markdown(f"#### Ukuran ikan (ekor per kg): {', '.join(ket)}; ukuran menurut UMKM 3–4 ekor/kg")
+            rng = np.random.default_rng(11)
+            fig = go.Figure()
+            fig.add_hrect(y0=lo, y1=hi, fillcolor="rgba(19,78,65,0.10)", line_width=0,
+                          annotation_text="Ukuran menurut UMKM: 3–4 ekor/kg", annotation_position="top left",
+                          annotation_font_color=tp.WARNA_UTAMA)
+            for i, p in enumerate(periode_ada):
+                g = ekor[ekor["periode"] == p]
+                fig.add_scatter(x=i + rng.uniform(-0.18, 0.18, len(g)), y=g["ekor_per_kg"], mode="markers",
+                                name=nama[p], marker=dict(color=warna_bulan[p], size=9,
+                                                          line=dict(color="white", width=1)),
+                                customdata=np.column_stack([g["ref"], g["jumlah_ekor"], g["berat_kg"]]),
+                                hovertemplate="%{customdata[0]}<br>%{customdata[1]} ekor / %{customdata[2]} kg = "
+                                              "%{y:.2f} ekor/kg<extra></extra>")
+                med = per_bulan[p]["ekor_per_kg"]
+                fig.add_shape(type="line", x0=i - 0.3, x1=i + 0.3, y0=med, y1=med,
+                              line=dict(color=tp.WARNA_UTAMA, width=3))
+                fig.add_annotation(x=i + 0.32, y=med, text=f"tengah {tp.angka(med, 2)}", showarrow=False,
+                                   xanchor="left", font=dict(color=tp.WARNA_UTAMA))
+            fig.update_layout(showlegend=False, yaxis=dict(title="ekor per kg", rangemode="tozero"),
+                              xaxis=dict(tickvals=list(range(len(periode_ada))),
+                                         ticktext=[nama[p] for p in periode_ada], range=[-0.6, len(periode_ada) - 0.2],
+                                         zeroline=False, showgrid=False))
+            grafik(fig, 320)
+            kaki("Setiap titik satu transaksi yang ekor dan beratnya tercatat. Makin besar angkanya, makin kecil "
+                 "ikannya. Garis hijau tebal = nilai tengah bulan itu.")
+
+    with tab[3]:
+        if tab[3].open:
+            keluar = ab.stok_keluar(penjualan)
+            habis = ab.titik_habis(penjualan, b)
+            satuan = st.segmented_control("Satuan", ["ekor", "kg"], default="ekor", key="satuan_buku") or "ekor"
+            kolom = "ekor_kumulatif" if satuan == "ekor" else "kg_kumulatif"
+            st.markdown(f"#### {bulan[b]}: {tp.angka(per_bulan[b]['total_ekor'])} ekor "
+                        f"({tp.angka(per_bulan[b]['total_kg'], 1)} kg) keluar, stok tercatat habis setelah "
+                        f"transaksi ke-{int(habis['urutan'])}")
+            fig = go.Figure()
+            for p in periode_ada:
+                g = keluar[keluar["periode"] == p]
+                fig.add_scatter(x=g["urutan"], y=g[kolom], mode="lines+markers", name=nama[p],
+                                line=dict(color=warna_bulan[p], width=2.5), marker=dict(size=5),
+                                customdata=g["ref"],
+                                hovertemplate="Transaksi ke-%{x} (%{customdata})<br>%{y:,.1f} " + satuan
+                                              + " sejak awal bulan<extra>" + nama[p] + "</extra>")
+                tulis = g[g["tertulis_habis"].astype(bool)]
+                if len(tulis):
+                    fig.add_scatter(x=tulis["urutan"], y=tulis[kolom], mode="markers", name="Tertulis \"habis\"",
+                                    marker=dict(symbol="x", size=12, color=tp.WARNA_PERINGATAN),
+                                    customdata=tulis["ref"],
+                                    hovertemplate="Tertulis \"habis\" (%{customdata})<extra></extra>")
+            fig.add_scatter(x=[habis["urutan"]], y=[habis[kolom]], mode="markers+text", name="Stok habis",
+                            marker=dict(symbol="star", size=16, color="#9f1239"), text=[f"habis ({habis['ref']})"],
+                            textposition="middle left", hovertemplate="Stok habis (%{text})<extra></extra>")
+            fig.update_layout(xaxis_title="Transaksi ke- (urutan baris di buku)", yaxis_title=f"{satuan} keluar")
+            grafik(fig, 360)
+            kosong = int(penjualan["berat_kg"].isna().sum())
+            kaki("Urutan baris di buku dianggap urutan waktu. Titik habis = transaksi terakhir Juni, karena UMKM "
+                 "menyatakan stok layak jual tahun itu sudah habis. Tulisan \"habis\" di tiga baris lain dicatat "
+                 "sebagai temuan, bukan titik habis, karena penjualan masih berlanjut setelahnya."
+                 + (f" Pada satuan kg, {kosong} transaksi tanpa berat dihitung 0, jadi garisnya lebih rendah dari "
+                    "sebenarnya." if satuan == "kg" else ""))
+            st.page_link(halaman[1], label="Contoh naik-turun stok: halaman Pantau",
+                         icon=":material/monitoring:")
+
+    with tab[4]:
+        if tab[4].open:
+            kual = ab.kualitas(penjualan).set_index("periode")
+            total_tidak = int(kual["tidak_lengkap"].sum())
+            st.markdown(f"#### {total_tidak} dari {int(kual['transaksi'].sum())} transaksi tidak lengkap; "
+                        "yang paling sering kosong adalah berat")
+            k = st.columns(len(periode_ada))
+            for kolom_kpi, p in zip(k, periode_ada):
+                kpi(kolom_kpi, f"Tercatat lengkap, {nama[p]}", tp.angka(kual.loc[p, "persen_lengkap"] * 100) + "%",
+                    f"{int(kual.loc[p, 'lengkap'])} dari {int(kual.loc[p, 'transaksi'])} transaksi",
+                    "Lengkap = jumlah ekor, berat, dan uang masuk tercatat.", warna_delta="off", panah="off")
+            fig = go.Figure()
+            isian = [("Berat", "berat_kosong"), ("Jumlah ekor", "ekor_kosong"), ("Uang masuk", "uang_kosong")]
+            for p in periode_ada:
+                nilai = [int(kual.loc[p, c]) for _, c in isian]
+                fig.add_bar(name=nama[p], x=[n for n, _ in isian], y=nilai, marker_color=warna_bulan[p],
+                            text=nilai, textposition="outside",
+                            hovertemplate="%{x} kosong: %{y} transaksi<extra>" + nama[p] + "</extra>")
+            fig.update_layout(barmode="group", yaxis_title="Transaksi dengan isian kosong",
+                              yaxis_range=[0, kual[[c for _, c in isian]].to_numpy().max() * 1.3])
+            grafik(fig, 280)
+            st.markdown("**Selisih hitungan tulisan tangan.** Uang masuk cocok dengan total berjalan, tetapi "
+                        "subtotal ekor dan berat yang ditulis pemilik berbeda dengan hitungan ulang:")
+            st.dataframe(ab.SELISIH_SUBTOTAL, hide_index=True, width="stretch")
+            koreksi = penjualan[penjualan["catatan_cleaning"].fillna("").str.contains("tertulis")]
+            for _, r in koreksi.iterrows():
+                st.markdown(f"- {ab.ref_pendek(r['ref_sumber'])}: {r['catatan_cleaning']}.")
+            st.markdown("**Tidak pernah dicatat di buku:** " + ", ".join(ab.TIDAK_DICATAT) + ".")
+            kaki("Sumber selisih subtotal: pemeriksaan buku saat pengetikan ulang (catatan pengumpulan data). "
+                 "Isian kosong dihitung dari data hasil pembersihan.")
 
 
 # ---------------------------------------------------------------------------
