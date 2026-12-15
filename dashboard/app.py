@@ -343,13 +343,10 @@ def halaman_perkiraan() -> None:
     st.title("Perkiraan kebutuhan stok")
     label_sumber("model")
     label_sumber("contoh")
-    st.info("Model dilatih dan diuji pada **data contoh**, belum pada data asli UMKM. "
-            "Gunakan sebagai gambaran cara kerja, bukan angka pasti.")
-    (data, _), _ = data_pantau()
+    (data, _), produk = data_pantau()
     akhir = data["tanggal"].max()
     stok_kg = float(data["stok_kg"].iloc[-1])
     stok_ekor = float(data["stok_ekor"].iloc[-1])
-
     try:
         with st.spinner("Menghitung perkiraan..."):
             hasil = perkiraan_model()
@@ -358,93 +355,149 @@ def halaman_perkiraan() -> None:
                  "Halaman lain tetap bisa dipakai.")
         return
     mae = pk.mae_per_horizon(dl.muat_evaluasi()).set_index("horizon_hari")
+    n_akhir = int(hasil["horizon_hari"].iloc[-1])
+    n_minggu = len(hasil)
+    tgl_akhir = hasil["tanggal_akhir"].iloc[-1]
 
-    k1, k2 = st.columns([3, 2])
-    with k1:
-        horizon = st.segmented_control("Perkiraan untuk", [f"{h} hari" for h in pk.HORIZON], default="28 hari",
-                                       key="horizon") or "28 hari"
-    with k2:
-        satuan = st.segmented_control("Satuan grafik", ["ekor", "kg"], default="ekor", key="satuan") or "ekor"
-    n = int(horizon.split()[0])
-    baris = hasil.set_index("horizon_hari").loc[n]
-    kg, ekor = float(baris["kg"]), float(baris["ekor"])
-    kurang_kg, kurang_ekor = max(0.0, kg - stok_kg), max(0.0, ekor - stok_ekor)
+    satuan = st.segmented_control("Hitung dalam", ["ekor", "kg"], default="ekor", key="satuan") or "ekor"
+    ekor_mode = satuan == "ekor"
+    stok = stok_ekor if ekor_mode else stok_kg
+    desimal = 0 if ekor_mode else 1
+    rasio = stok_ekor / stok_kg if stok_kg > 0 else float(hasil["ekor"].iloc[-1] / hasil["kg"].iloc[-1])
+    batas = produk["batas_stok_menipis_kg"] * (rasio if ekor_mode else 1)
 
-    # Kapan stok sekarang habis: diambil yang lebih cepat antara hitungan kg dan ekor.
-    habis = [h for h in (pk.hari_stok_habis(hasil, stok_kg, "kg"), pk.hari_stok_habis(hasil, stok_ekor, "ekor"))
-             if h is not None]
-    hari_habis = min(habis) if habis else None
-    tgl_habis = akhir + pd.Timedelta(days=int(hari_habis)) if hari_habis is not None else None
+    def f(nilai: float) -> str:
+        return f"{tp.angka(nilai, desimal)} {satuan}"
 
-    stok_teks = f"{tp.angka(stok_ekor)} ekor ({tp.angka(stok_kg, 1)} kg)"
-    if tgl_habis is not None:
-        judul = (f"#### Stok sekarang, {stok_teks}, diperkirakan cukup sekitar {int(hari_habis)} hari, "
-                 f"sampai sekitar {tp.tanggal(tgl_habis)}")
-    else:
-        judul = f"#### Stok sekarang, {stok_teks}, diperkirakan cukup untuk 28 hari ke depan"
-    st.markdown(judul)
-    if kurang_kg > 0 or kurang_ekor > 0:
-        st.markdown(
-            f"Agar penjualan {n} hari ke depan tetap terlayani, siapkan panen sekitar "
-            f"**{tp.angka(kurang_ekor)} ekor ({tp.angka(kurang_kg, 1)} kg)**"
-            + (f" sebelum {tp.tanggal(tgl_habis)}." if tgl_habis is not None else ".")
-        )
-    else:
-        st.markdown(f"Untuk {n} hari ke depan stok sekarang cukup, belum perlu panen tambahan.")
+    def rentang_minggu(i: int) -> str:
+        mulai = akhir + pd.Timedelta(days=7 * (i - 1) + 1)
+        return f"{mulai:%d/%m}–{(mulai + pd.Timedelta(days=6)):%d/%m}"
 
-    b1, b2 = st.columns(2)
-    kpi(b1, f"Perkiraan terjual {n} hari", f"{tp.angka(ekor)} ekor · {tp.angka(kg, 1)} kg",
-        f"±{tp.angka(mae.loc[n, 'mae_ekor'])} ekor · ±{tp.angka(mae.loc[n, 'mae_kg'], 1)} kg",
-        f"Rentang {tp.tanggal(akhir + pd.Timedelta(days=1))} – {tp.tanggal(baris['tanggal_akhir'])}. "
-        "Angka ± adalah rata-rata meleset model pada data uji, bukan batas pasti.",
-        warna_delta="off", panah="off", keterangan_delta="rata-rata meleset")
-    kpi(b2, "Perlu panen tambahan", f"{tp.angka(kurang_ekor)} ekor · {tp.angka(kurang_kg, 1)} kg"
-        if (kurang_kg > 0 or kurang_ekor > 0) else "Belum perlu",
-        bantuan=f"Perkiraan terjual {n} hari dikurangi stok per {tp.tanggal(akhir)}.")
+    slot_status = st.container()
+    slot_kpi = st.container()
+    slot_grafik = st.container()
+
+    # Rencana panen: pemilik bisa mencoba panen tambahan dan langsung melihat dampaknya.
+    with st.container(border=True):
+        st.markdown("**Coba rencana panen**  \nMasukkan panen yang direncanakan untuk melihat apakah stok jadi cukup.")
+        c1, c2 = st.columns(2)
+        panen = c1.number_input(f"Jumlah panen ({satuan})", min_value=0.0, value=0.0,
+                                step=5.0 if ekor_mode else 1.0, format="%.0f" if ekor_mode else "%.1f",
+                                key=f"panen_{satuan}")
+        minggu_panen = c2.selectbox("Masuk stok pada", list(range(1, n_minggu + 1)), key="minggu_panen",
+                                    format_func=lambda i: f"Minggu {i} ({rentang_minggu(i)})")
+        if panen > 0:
+            setara = panen / rasio if ekor_mode else panen * rasio
+            st.caption(f"Setara sekitar {tp.angka(setara, 1 if ekor_mode else 0)} {'kg' if ekor_mode else 'ekor'}, "
+                       f"memakai ukuran ikan stok sekarang ({tp.angka(rasio, 1)} ekor/kg).")
+
+    aktif = panen > 0
+    hari_panen = 7.0 * (minggu_panen - 1) if aktif else None
+    # Hitung di kedua satuan supaya tanggal dan kekurangan tidak berubah saat satuan diganti.
+    panen_satuan = {
+        "ekor": panen if ekor_mode else panen * rasio,
+        "kg": panen / rasio if ekor_mode else panen,
+    }
+    stok_satuan = {"ekor": stok_ekor, "kg": stok_kg}
+    rencana = {u: pk.rencana_mingguan(hasil, stok_satuan[u], u, panen_satuan[u] if aktif else 0.0,
+                                      minggu_panen if aktif else None) for u in ("ekor", "kg")}
+    hari_u = [pk.hari_stok_habis(hasil, stok_satuan[u], u, panen_satuan[u] if aktif else 0.0, hari_panen)
+              for u in ("ekor", "kg")]
+    hari_u = [h for h in hari_u if h is not None]
+    hari = min(hari_u) if hari_u else None
+    tgl_habis = akhir + pd.Timedelta(days=int(hari)) if hari is not None else None
+    tabel = rencana[satuan]
+    kurang_ekor = max(0.0, -float(rencana["ekor"]["sisa"].min()))
+    kurang_kg = max(0.0, -float(rencana["kg"]["sisa"].min()))
+
+    with slot_status:
+        if hari is not None:
+            bagian = [f"{tp.angka(kurang_ekor)} ekor"] if kurang_ekor >= 0.5 else []
+            bagian += [f"{tp.angka(kurang_kg, 1)} kg"] if kurang_kg >= 0.05 else []
+            teks_kurang = f"{bagian[0]} ({bagian[1]})" if len(bagian) == 2 else (bagian[0] if bagian else f(0))
+            pesan = (f"**Stok diperkirakan habis sekitar {tp.tanggal(tgl_habis)} ({int(hari)} hari lagi).** "
+                     f"Sampai {tp.tanggal(tgl_akhir)} masih kurang sekitar **{teks_kurang}**")
+            if aktif:
+                pesan += f", walaupun sudah ditambah panen {f(panen)} di minggu {minggu_panen}."
+            else:
+                pesan += (f". Siapkan panen minimal sebanyak itu sebelum {tp.tanggal(tgl_habis)}, lalu coba "
+                          "angkanya di kotak rencana panen di bawah.")
+            st.warning(pesan, icon=":material/warning:")
+        else:
+            sisa_akhir = float(tabel["sisa"].iloc[-1])
+            awal = f"Dengan panen {f(panen)} di minggu {minggu_panen}, stok" if aktif else "Stok sekarang"
+            st.success(f"**{awal} cukup sampai {tp.tanggal(tgl_akhir)}.** Sisa sekitar {f(sisa_akhir)} di akhir "
+                       f"minggu ke-{n_minggu}.", icon=":material/check_circle:")
+
+    with slot_kpi:
+        b1, b2, b3 = st.columns(3)
+        kpi(b1, f"Stok per {tp.tanggal(akhir)}", f"{tp.angka(stok_ekor)} ekor · {tp.angka(stok_kg, 1)} kg",
+            bantuan="Stok terakhir di data contoh.")
+        kpi(b2, f"Perkiraan terjual {n_minggu} minggu",
+            f"{tp.angka(hasil['ekor'].iloc[-1])} ekor · {tp.angka(hasil['kg'].iloc[-1], 1)} kg",
+            f"±{tp.angka(mae.loc[n_akhir, 'mae_ekor'])} ekor · ±{tp.angka(mae.loc[n_akhir, 'mae_kg'], 1)} kg",
+            "Penjualan yang terlayani, bukan seluruh permintaan. Angka ± adalah rata-rata meleset model pada "
+            "data uji.", warna_delta="off", panah="off", keterangan_delta="rata-rata meleset")
+        kpi(b3, "Stok habis sekitar", tp.tanggal(tgl_habis) if tgl_habis is not None else f"Cukup {n_minggu} minggu",
+            f"{int(hari)} hari lagi" if hari is not None else None,
+            "Dihitung dari perkiraan terjual dan stok sekarang, ditambah rencana panen bila diisi.",
+            warna_delta="off", panah="off")
+
+    with slot_grafik:
+        st.markdown("#### Sisa stok di akhir tiap minggu")
+        x = [f"Sekarang<br>{akhir:%d/%m}"] + [
+            f"Minggu {m}<br>{(akhir + pd.Timedelta(days=7 * (m - 1) + 1)):%d/%m}" for m in tabel["minggu"]]
+        y = [stok] + list(tabel["sisa"])
+
+        def warna(v: float) -> str:
+            return "#9f1239" if v < 0 else (tp.WARNA_PERINGATAN if v < batas else tp.WARNA_UTAMA)
+
+        def label(v: float) -> str:
+            return f"kurang {tp.angka(-v, desimal)}" if v < 0 else tp.angka(v, desimal)
+
+        terjual = [None] + list(tabel["terjual"])
+        masuk = [0.0] + list(tabel["panen"])
+        hover = [f"Stok sekarang: {f(stok)}"] + [
+            f"Perkiraan terjual {f(t)}" + (f"<br>Panen masuk {f(p)}" if p > 0 else "")
+            + (f"<br>Kurang {f(-s)}" if s < 0 else f"<br>Sisa {f(s)}")
+            for t, p, s in zip(terjual[1:], masuk[1:], y[1:])
+        ]
+        fig = go.Figure()
+        fig.add_bar(x=x, y=y, marker_color=[warna(v) for v in y], text=[label(v) for v in y],
+                    textposition="outside", cliponaxis=False, customdata=hover,
+                    hovertemplate="%{customdata}<extra></extra>")
+        fig.add_hline(y=0, line_color="#57534e", line_width=1)
+        fig.add_hline(y=batas, line_dash="dash", line_color=tp.WARNA_PERINGATAN,
+                      annotation_text=f"Batas menipis {tp.angka(batas, desimal)} {satuan}",
+                      annotation_position="top right", annotation_font_color=tp.WARNA_PERINGATAN)
+        rendah, tinggi = min(min(y), 0), max(max(y), batas)
+        jarak = (tinggi - rendah) * 0.18
+        fig.update_layout(showlegend=False, yaxis_title=satuan, xaxis_tickangle=0, xaxis_tickfont_size=11, yaxis_range=[rendah - (jarak if rendah < 0 else 0),
+                                                                              tinggi + jarak])
+        grafik(fig, 340)
+        kaki("Tanggal di bawah tiap minggu adalah hari pertamanya. Hijau: aman. Cokelat: di bawah batas menipis. "
+             "Merah: stok tidak cukup, angka di bawah garis nol adalah kekurangannya. Perkiraan terjual per minggu "
+             "adalah selisih keluaran model untuk 7, 14, 21, dan 28 hari.")
+
+    rincian = pd.DataFrame({
+        "Minggu": [f"Minggu {m}" for m in tabel["minggu"]],
+        "Tanggal": [rentang_minggu(m) for m in tabel["minggu"]],
+        "Perkiraan terjual": [f(v) for v in tabel["terjual"]],
+        "Panen rencana": [f(v) if v > 0 else "–" for v in tabel["panen"]],
+        "Sisa akhir minggu": [label(v) + (f" {satuan}" if v >= 0 else f" {satuan}") for v in tabel["sisa"]],
+        "Status": ["Kurang" if v < 0 else ("Menipis" if v < batas else "Aman") for v in tabel["sisa"]],
+    })
+    st.dataframe(rincian, hide_index=True, width="stretch")
     kaki("Yang diperkirakan adalah **penjualan yang terlayani**, bukan seluruh permintaan: saat stok kosong, "
-         "pembeli yang datang tidak tercatat. Model belajar dari data contoh yang panennya rutin, jadi "
-         "perkiraan sudah mengandaikan panen berjalan seperti biasa.")
-
-    # Grafik kumulatif: empat titik keluaran model dan garis stok sekarang.
-    kolom, mae_kol, stok_satuan = ("ekor", "mae_ekor", stok_ekor) if satuan == "ekor" else ("kg", "mae_kg", stok_kg)
-    desimal = 0 if satuan == "ekor" else 1
-    x = [akhir] + list(hasil["tanggal_akhir"])
-    y = [0.0] + list(hasil[kolom])
-    sel = [0.0] + [float(mae.loc[h, mae_kol]) for h in hasil["horizon_hari"]]
-    atas = [a + b for a, b in zip(y, sel)]
-    bawah = [max(0.0, a - b) for a, b in zip(y, sel)]
-    fig = go.Figure()
-    fig.add_scatter(x=x + x[::-1], y=atas + bawah[::-1], mode="lines", fill="toself", fillcolor="rgba(7,89,133,0.12)",
-                    line=dict(width=0), hoverinfo="skip", name="± rata-rata meleset")
-    teks = [""] + [f"{tp.angka(v, desimal)}" for v in hasil[kolom]]
-    ukuran = [6] + [14 if h == n else 9 for h in hasil["horizon_hari"]]
-    fig.add_scatter(x=x, y=y, mode="lines+markers+text", name=f"Perkiraan terjual kumulatif ({satuan})",
-                    line=dict(color=tp.WARNA_TERJUAL, width=2, dash="dot"),
-                    marker=dict(size=ukuran, color=tp.WARNA_TERJUAL), text=teks, textposition="top left",
-                    customdata=[0] + list(hasil["horizon_hari"]),
-                    hovertemplate="%{customdata} hari, sampai %{x|%d/%m/%Y}: %{y:,." + str(desimal) + "f} "
-                                  + satuan + "<extra></extra>")
-    fig.add_hline(y=stok_satuan, line_dash="dash", line_color=tp.WARNA_UTAMA,
-                  annotation_text=f"Stok sekarang {tp.angka(stok_satuan, desimal)} {satuan}",
-                  annotation_position="bottom right", annotation_font_color=tp.WARNA_UTAMA)
-    if tgl_habis is not None:
-        fig.add_shape(type="line", x0=tgl_habis, x1=tgl_habis, y0=0, y1=1, yref="paper",
-                      line=dict(color=tp.WARNA_PERINGATAN, dash="dot", width=1.5))
-        fig.add_annotation(x=tgl_habis, y=1, yref="paper", text=f"Stok habis ±{tgl_habis:%d/%m}",
-                           showarrow=False, yanchor="bottom", font=dict(color=tp.WARNA_PERINGATAN))
-    fig.update_layout(yaxis_title=satuan, xaxis_tickformat="%d/%m", xaxis_tickvals=x,
-                      yaxis_range=[0, max(max(atas), stok_satuan) * 1.18],
-                      legend=dict(orientation="h", yanchor="top", y=-0.12, xanchor="left", x=0))
-    grafik(fig, 340)
-    kaki("Titik adalah keluaran model untuk 7, 14, 21, dan 28 hari. Garis titik-titik di antaranya hanya "
-         "penghubung, bukan perkiraan harian. Pita biru menunjukkan rata-rata meleset pada data uji.")
+         "pembeli yang datang tidak tercatat. Model dilatih dan diuji pada data contoh yang panennya rutin, "
+         "jadi angka ini gambaran cara kerja, bukan angka pasti.")
 
     with st.expander("Seberapa akurat perkiraan ini?"):
         ev = dl.muat_evaluasi()
         base = ev[ev["model"] == "Baseline_rata28hari"].pivot_table(index="horizon_hari", columns="target",
                                                                      values="MAE")
-        tabel = pd.DataFrame({
-            "Horizon": [f"{h} hari" for h in hasil["horizon_hari"]],
+        akurasi = pd.DataFrame({
+            "Total sampai": [f"{h} hari" for h in hasil["horizon_hari"]],
             "Perkiraan (ekor)": [tp.angka(v) for v in hasil["ekor"]],
             "Perkiraan (kg)": [tp.angka(v, 1) for v in hasil["kg"]],
             "Rata-rata meleset (ekor)": [tp.angka(mae.loc[h, "mae_ekor"], 1) for h in hasil["horizon_hari"]],
@@ -452,7 +505,7 @@ def halaman_perkiraan() -> None:
             "Cara sederhana rata-rata 28 hari (kg)": [tp.angka(base.loc[h, "permintaan_kg"], 2)
                                                        for h in hasil["horizon_hari"]],
         })
-        st.dataframe(tabel, hide_index=True, width="stretch")
+        st.dataframe(akurasi, hide_index=True, width="stretch")
         minggu = data[data["tanggal"] >= pd.Timestamp("2026-06-01")].set_index("tanggal")
         mingguan = minggu.resample("W-MON", label="left", closed="left").agg({"stok_kg": "max", "penjualan_kg": "sum"})
         kosong = int(((mingguan["stok_kg"] <= 0) & (mingguan["penjualan_kg"] == 0)).sum())
@@ -461,7 +514,9 @@ def halaman_perkiraan() -> None:
             f"- Catatan jujur: sejak 1 Juni 2026, {kosong} dari {len(mingguan)} minggu tidak ada stok dan tidak ada "
             "penjualan. Minggu seperti itu mudah ditebak, sehingga angka akurasi terlihat lebih baik daripada saat "
             "musim ramai.\n"
-            "- Perkiraan hanya tersedia untuk 7, 14, 21, dan 28 hari, sesuai horizon yang diuji."
+            "- Model memberi total untuk 7, 14, 21, dan 28 hari. Tanggal stok habis di antara dua titik itu "
+            "ditaksir dengan garis lurus, jadi dibaca sebagai perkiraan kasar.\n"
+            "- Rencana panen hanya ditambahkan ke stok; perkiraan terjual tidak dihitung ulang."
         )
     kaki("Model: Random Forest dari notebook model permintaan, keluaran langsung 7/14/21/28 hari. "
          "Angka evaluasi diambil dari hasil ekspor notebook tanpa diubah.")

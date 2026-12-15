@@ -8,7 +8,7 @@ Dasbor Streamlit untuk pemilik usaha: ringkasan buku penjualan 2026, pemantauan 
 |---|---|---|
 | Buku penjualan 2026 | Uang masuk, berat dan jumlah ikan terjual, harga rata-rata per kg, harga dibanding pasar Jombang, ukuran pembelian dalam persen transaksi per bulan | Data asli; harga pasar = data publik |
 | Pantau stok dan penjualan | Rentang 30 hari/90 hari/1 tahun/semua atau tanggal bebas; stok di akhir rentang dibanding batas menipis, terjual, pendapatan, hari stok kosong, stok harian, penjualan mingguan (minggu tidak penuh dan minggu tanpa stok tidak masuk rata-rata) | Data contoh (sintetis) |
-| Perkiraan kebutuhan | Perkiraan terjual 7/14/21/28 hari dalam ekor dan kg (keluaran langsung model), perkiraan kapan stok sekarang habis, panen yang perlu disiapkan, dan akurasi model per horizon | Hasil model, data contoh |
+| Perkiraan kebutuhan | Status stok (cukup atau kurang, dan kapan habis), sisa stok di akhir tiap minggu selama 4 minggu, simulasi rencana panen, dalam ekor atau kg; dihitung dari keluaran langsung model 7/14/21/28 hari, beserta akurasinya | Hasil model, data contoh |
 | Tentang data | Sumber, rentang tanggal, dan batasan data; unggah CSV transaksi | Data unggahan (belum diverifikasi) |
 
 Data asli dan data contoh tidak pernah digabung dalam satu angka atau grafik.
