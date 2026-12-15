@@ -1,6 +1,6 @@
 # Kamus Data – Data Science A26-CS181
 
-> Status: bagian 1–3 **disepakati** dengan tim FS dan AE (21 November 2026, weekly meeting tim). Perubahan 28 November 2026 (empat kolom baru tabel produk dan label `sintetis`) dan bagian 6 perlu dikabarkan ulang ke FS dan AE. Bagian 4 (data demo web) **ditentukan tim DS pada 3 Desember 2026 atas permintaan tim FS**, direvisi 5 Desember 2026 (rentang 3 tahun, jangkar harga per bulan, kolom `url_foto` dihapus, asumsi generator dan jadwal menjalankan generator di bagian 4.7), dan belum dikonfirmasi FS/AE. Bagian 5, 7, dan 8 menjelaskan file pendukung. Bagian 9 (data chatbot) mengikuti format yang **disetujui tim AE pada 5 Desember 2026**; penerimaan file oleh AE belum dikonfirmasi.
+> Status: bagian 1–3 **disepakati** dengan tim FS dan AE (21 November 2026, weekly meeting tim). Perubahan 28 November 2026 (empat kolom baru tabel produk dan label `sintetis`) dan bagian 6 perlu dikabarkan ulang ke FS dan AE. Bagian 4 (data demo web) **ditentukan tim DS pada 3 Desember 2026 atas permintaan tim FS**, direvisi 5 Desember 2026 (rentang 3 tahun, jangkar harga per bulan, kolom `url_foto` dihapus, asumsi generator dan jadwal menjalankan generator di bagian 4.7), dan belum dikonfirmasi FS/AE. Bagian 5, 7, dan 8 menjelaskan file pendukung. Bagian 9 (data chatbot) mengikuti format yang **disetujui tim AE pada 5 Desember 2026**; penerimaan file oleh AE belum dikonfirmasi. Bagian 10 menjelaskan model prediksi permintaan dan file keluarannya (data contoh) yang dibaca dasbor DS.
 
 ## 1. Aturan umum file
 | Aturan | Ketentuan |
@@ -268,7 +268,7 @@ Hasil cleaning tabel `penjualan`. Isi dan urutan 72 transaksi sama dengan `penju
 `produk_bersih.csv` sama dengan `produk_asli.csv`, dengan `tanggal_update` disimpan sebagai tanggal `YYYY-MM-DD`.
 
 ## 7. Tabel `indikator_analisis` (`data/processed/indikator_analisis.csv`)
-Satu baris = indikator satu periode dari **data asli** hasil cleaning, untuk dashboard analisis tim FS. Dibuat di notebook bagian Pemeriksaan Ketepatan dan Data untuk Tim Lain, dan angkanya dicocokkan dengan P1–P4. Baris duplikat dan baris dengan periode tidak valid tidak dihitung. **Tempat menampilkan file ini di web masih menunggu kesepakatan dengan tim FS.**
+Satu baris = indikator satu periode dari **data asli** hasil cleaning, untuk dashboard analisis tim FS. Dibuat di notebook bagian Pemeriksaan Ketepatan dan Data untuk Tim Lain, dan angkanya dicocokkan dengan P1–P4. Baris duplikat dan baris dengan periode tidak valid tidak dihitung. Angka yang sama ditampilkan di dasbor DS (halaman Buku) dan dicocokkan otomatis oleh test dasbor.
 
 | Kolom | Tipe | Satuan | Contoh | Keterangan |
 |---|---|---|---|---|
@@ -398,3 +398,69 @@ Catatan pemakaian:
 - Status "habis" dan perkiraan tersedia kembali "2027-01" di `produk_asli.csv` **tidak dimasukkan**, karena hanya dipakai untuk analisis dan bertentangan dengan stok data demo.
 - **Tidak ada angka ongkir maupun biaya membersihkan ikan**, karena UMKM tidak menyebutkan besarannya. Chatbot tidak boleh mengarang angka itu.
 - Fakta tawar harga (`PI009`, `asli`): harga bisa ditawar langsung dengan pemilik lewat WhatsApp. Chatbot tidak memberi potongan sendiri.
+
+## 10. Model prediksi permintaan dan file keluarannya (`models/`, sintetis)
+Semua file di bagian ini dibuat oleh `notebooks/Capstone Project Asah 2026 Model Prediksi.ipynb` dari data demo web (bagian 4), jadi semuanya **data contoh, bukan data UMKM**. File-file ini tidak punya kolom `sumber_data`; labelnya berlaku per folder (`models/` = sintetis) dan ditulis juga di kolom `label_data` pada file proyeksi. Penjelasan singkat tiap file dan file mana yang dibaca dasbor ada di `models/README.md`; cara memuat model ada di README bagian 11. Format angka, tanggal, dan nilai kosong mengikuti bagian 1, tetapi desimal tidak dibulatkan.
+
+### 10.1 `model_permintaan_ikan.joblib` (paket model)
+Dimuat dengan `joblib.load`, butuh `scikit-learn==1.6.1`. Isinya dictionary:
+
+| Kunci | Tipe | Keterangan |
+|---|---|---|
+| `model_permintaan_kg` | `RandomForestRegressor` | Memprediksi total kg terjual 7, 14, 21, dan 28 hari setelah tanggal acuan (4 keluaran sekaligus) |
+| `model_permintaan_ekor` | `RandomForestRegressor` | Sama, dalam ekor |
+| `fitur` | list (28 teks) | Nama dan urutan kolom input: stok saat ini (kg, ekor), penjualan 7/14/28 hari terakhir dan rata-rata hariannya (kg, ekor), panen 28 hari terakhir (kg, ekor), pola bulan dan hari dalam tahun (sin/cos), penanda hari ini di jendela Tahun Baru atau Idul Fitri, dan jumlah hari di jendela Tahun Baru dan Idul Fitri untuk setiap horizon |
+| `horizon_latih_hari` | list | `[7, 14, 21, 28]`, urutan kolom keluaran |
+| `tanggal_acuan_demo` | teks | `2026-12-23`, tanggal terakhir data demo |
+| `algoritma`, `fungsi_prediksi`, `batas_durasi_hari`, `sumber_training_testing`, `harga` | teks atau angka | Keterangan model dari notebook |
+
+Jendela musim (asumsi analisis di notebook model): Idul Fitri 14 hari sebelum sampai 7 hari sesudah (10 Apr 2024, 31 Mar 2025, 21 Mar 2026); Tahun Baru 15 Desember sampai 7 Januari.
+
+### 10.2 `dashboard/riwayat_harian_penjualan_stok_sintetis.csv`
+Satu baris = satu hari, 2024-03-03 sampai 2026-12-23 (1.026 hari). Hari tanpa transaksi bernilai 0, bukan kosong.
+
+| Kolom | Tipe | Satuan | Contoh | Keterangan |
+|---|---|---|---|---|
+| `tanggal` | tanggal | `YYYY-MM-DD` | `2024-03-04` | Hari |
+| `stok_kg`, `stok_ekor` | desimal | kg, ekor | `39.95`, `157.0` | Saldo stok terakhir hari itu dari `mutasi_stok.csv`; hari tanpa mutasi memakai saldo hari sebelumnya |
+| `penjualan_kg`, `penjualan_ekor` | desimal, bilangan bulat | kg, ekor | `2.1`, `9` | Total transaksi berstatus `selesai` |
+| `jumlah_transaksi` | bilangan bulat | transaksi | `1` | Jumlah transaksi selesai |
+| `panen_kg`, `panen_ekor` | desimal, bilangan bulat | kg, ekor | `45.19`, `179` | Total panen hari itu dari `panen.csv` |
+
+### 10.3 `dashboard/evaluasi_model_permintaan_7_14_21_28_hari.csv`
+Satu baris = satu model × target × horizon (24 baris), dihitung pada data uji (28 tanggal acuan, 2026-05-17 sampai 2026-11-22).
+
+| Kolom | Tipe | Satuan | Contoh | Keterangan |
+|---|---|---|---|---|
+| `target` | teks | – | `permintaan_kg` | `permintaan_kg` atau `permintaan_ekor` |
+| `horizon_hari` | bilangan bulat | hari | `7` | 7, 14, 21, atau 28 |
+| `model` | teks | – | `RandomForest_fitur_lengkap` | `RandomForest_fitur_lengkap` (28 fitur, dipakai dasbor), `RandomForest_fitur_dasar` (8 fitur), `Baseline_rata28hari` |
+| `MAE` | desimal | kg atau ekor | `0.6518` | Rata-rata selisih mutlak prediksi dan aktual; dipakai sebagai angka ± di halaman Perkiraan |
+| `RMSE` | desimal | kg atau ekor | `1.4399` | Akar rata-rata kuadrat selisih; lebih peka pada kesalahan besar |
+| `Bias` | desimal | kg atau ekor | `0.1435` | Rata-rata (prediksi − aktual); positif berarti cenderung melebihkan |
+| `WAPE_pct` | desimal | % | `52.17` | Total selisih mutlak ÷ total aktual × 100 |
+| `R2` | desimal | – | `0.802` | Koefisien determinasi |
+
+### 10.4 `dashboard/forecast_harian_simulasi.csv` dan `dashboard/forecast_permintaan_stok_harga_fleksibel.csv`
+Contoh proyeksi rekursif 6 bulan dari 23 Des 2026 tanpa rencana panen (182 baris harian; 7 baris ringkasan per bulan). Proyeksi ini tidak diuji pada data uji dan **tidak dipakai halaman Perkiraan**; file ringkasan dipakai test dasbor.
+
+| Kolom | Tipe | Satuan | Keterangan |
+|---|---|---|---|
+| `tanggal` (harian) / `tanggal_mulai`, `tanggal_target` (ringkasan) | tanggal | `YYYY-MM-DD` | Hari, atau awal dan akhir interval |
+| `permintaan_prediksi_kg`, `permintaan_prediksi_ekor` | desimal | kg, ekor | Prediksi penjualan (harian, atau jumlah dalam interval) |
+| `panen_kg`, `panen_ekor` | desimal | kg, ekor | Rencana panen yang dimasukkan (di contoh ini 0) |
+| `proyeksi_stok_akhir_kg`, `proyeksi_stok_akhir_ekor` | desimal | kg, ekor | Stok simulasi di akhir hari atau interval, tidak pernah di bawah 0 |
+| `indikasi_kekurangan_kg`, `indikasi_kekurangan_ekor` | desimal | kg, ekor | Prediksi penjualan yang tidak tertutup stok |
+| `periode` (harian) | teks | `YYYY-MM` | Bulan |
+| `horizon_hari`, `tanggal_acuan` (ringkasan) | bilangan bulat, tanggal | hari | Jarak akhir interval dari tanggal acuan |
+| `rata_berat_per_ikan_kg` (ringkasan) | desimal | kg/ekor | Prediksi kg ÷ prediksi ekor |
+| `status_stok`, `label_data` (ringkasan) | teks | – | `Stok cukup menurut simulasi` atau `RISIKO STOK KURANG/HABIS`; label `SIMULASI SINTETIS — BUKAN STOK AKTUAL UMKM` |
+| `skenario_harga`, `harga_skenario_min/tengah/max_rp_per_kg` (ringkasan) | teks, desimal | Rp/kg | Skenario harga dari `produk_asli.csv` (harga normal, atau rentang musim ramai jika interval menyentuh jendela musim); **bukan prediksi** |
+| `median_harga_external_rp_per_kg`, `rentang_external_min/max_rp_per_kg`, `periode_external`, `wilayah_external` (ringkasan) | desimal, teks | Rp/kg | Harga pasar FishInfo terakhir yang tersedia, sebagai pembanding |
+| `estimasi_omzet_min/tengah/max_rp`, `estimasi_nilai_stok_min/tengah/max_rp` (ringkasan) | desimal | Rupiah | Prediksi kg × harga skenario; stok akhir kg × harga skenario |
+| `catatan` (ringkasan) | teks | – | `Skenario harga statis, bukan prediksi ML` |
+
+### 10.5 File keluaran lain
+- `dashboard/ringkasan_penjualan_musiman_sintetis.csv`: satu baris per kategori (`Hari biasa`, `Menjelang/sekitar Idul Fitri`, `Menjelang Tahun Baru`) dengan `jumlah_hari`, `rata_penjualan_kg_per_hari`, `median_penjualan_kg_per_hari`, `total_penjualan_kg`, `rata_penjualan_ekor_per_hari`. Pola musimnya berasal dari aturan data demo (bagian 4.8), bukan bukti pola di UMKM.
+- `dashboard/benchmark_harga_external.csv`: salinan baris Gurami dari `data/external/fishinfo_harga_gurami_ringkasan.csv`, kolomnya sama dengan bagian 8.
+- `dashboard/metadata_model_permintaan.json`: keterangan model (target, horizon, rumus stok, label data, peringatan) dan path file keluaran saat notebook dijalankan. Path itu berasal dari Colab dan tidak dipakai dasbor.
