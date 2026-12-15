@@ -109,10 +109,13 @@ def halaman_buku() -> None:
     bulan = {p: nama[p].split()[0] for p in periode_ada}
 
     # Temuan utama: jawaban singkat P1–P6 beserta saran, supaya terbaca tanpa membuka tab.
+    # Tiap temuan: satu kalimat temuan dan satu saran yang selalu terlihat; angka lengkap di Rincian.
     with st.container(border=True):
         st.markdown("**Temuan utama dari buku**")
-        for judul, temuan, saran in ab.temuan_utama(penjualan, pasar):
-            st.markdown(f"**{judul}.** {temuan}  \n:material/lightbulb: Saran: {saran}")
+        for t in ab.temuan_utama(penjualan, pasar):
+            st.markdown(f"**{t['judul']}.** {t['ringkas']}  \n:material/lightbulb: **Saran:** {t['saran']}")
+            with st.expander(f"Rincian {t['judul'].lower()}"):
+                st.markdown(f"{t['rincian']}  \nGrafiknya ada di tab **{t['tab']}** di bawah.")
     awal = ab.keterangan_awal_februari()
     if awal:
         st.caption(f"Judul halaman pertama buku Februari bertuliskan \"{awal}\", jadi catatan Februari kemungkinan "
