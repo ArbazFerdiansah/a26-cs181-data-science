@@ -44,7 +44,7 @@ def label_sumber(*jenis: str) -> None:
 
 def grafik(fig: go.Figure, tinggi: int = 340) -> None:
     fig.update_layout(height=tinggi)
-    st.plotly_chart(fig, width="stretch", theme=None, config=KONFIG_GRAFIK)
+    st.plotly_chart(fig, width="stretch", theme="streamlit", config=KONFIG_GRAFIK)
 
 
 def perubahan(baru: float, lama: float, keterangan: str) -> str | None:
@@ -108,14 +108,13 @@ def halaman_buku() -> None:
     nama = {p: tp.nama_periode(p) for p in periode_ada}
     bulan = {p: nama[p].split()[0] for p in periode_ada}
 
-    # Temuan utama: jawaban singkat P1–P6 beserta saran, supaya terbaca tanpa membuka tab.
-    # Tiap temuan: satu kalimat temuan dan satu saran yang selalu terlihat; angka lengkap di Rincian.
-    with st.container(border=True):
-        st.markdown("**Temuan utama dari buku**")
-        for t in ab.temuan_utama(penjualan, pasar):
-            st.markdown(f"**{t['judul']}.** {t['ringkas']}  \n:material/lightbulb: **Saran:** {t['saran']}")
-            with st.expander(f"Rincian {t['judul'].lower()}"):
-                st.markdown(f"{t['rincian']}  \nGrafiknya ada di tab **{t['tab']}** di bawah.")
+    # Temuan utama: jawaban singkat P1–P6 beserta saran, dilipat di awal supaya halaman tetap ringkas.
+    # Angka lengkap tiap temuan ada di tab di bawah.
+    temuan = ab.temuan_utama(penjualan, pasar)
+    with st.expander(f"Temuan utama dan saran ({len(temuan)}): klik untuk melihat", icon=":material/lightbulb:"):
+        for t in temuan:
+            st.markdown(f"**{t['judul']}.** {t['ringkas']}  \n**Saran:** {t['saran']}")
+        st.caption("Angka lengkap dan grafik tiap temuan ada di tab di bawah.")
     awal = ab.keterangan_awal_februari()
     if awal:
         st.caption(f"Judul halaman pertama buku Februari bertuliskan \"{awal}\", jadi catatan Februari kemungkinan "
@@ -187,7 +186,7 @@ def halaman_buku() -> None:
                         hovertemplate=f"%{{y}}<br>{bulan[a]}: %{{customdata[0]}}<br>{bulan[b]}: "
                                       "%{customdata[1]}<extra></extra>")
             lebar = max(abs(u[1]) for u in ubah) * 100 * 1.3
-            fig.add_vline(x=0, line_color="#57534e", line_width=1)
+            fig.add_vline(x=0, line_color=tp.WARNA_ABU, line_width=1)
             fig.update_layout(xaxis=dict(range=[-lebar * 0.4, lebar], ticksuffix="%", title=None),
                               yaxis=dict(title=None), showlegend=False)
             grafik(fig, 300)
@@ -211,7 +210,7 @@ def halaman_buku() -> None:
                 g = harga[harga["periode"] == p]
                 if p in ps.index:
                     fig.add_shape(type="rect", x0=i - 0.42, x1=i + 0.42, y0=ps.loc[p, "min_rp"], y1=ps.loc[p, "max_rp"],
-                                  fillcolor="rgba(180,83,9,0.12)", line_width=0, layer="below")
+                                  fillcolor=tp.isian(tp.WARNA_PASAR), line_width=0, layer="below")
                     fig.add_shape(type="line", x0=i - 0.42, x1=i + 0.42, y0=ps.loc[p, "median_rp"],
                                   y1=ps.loc[p, "median_rp"], line=dict(color=tp.WARNA_PASAR, dash="dash", width=1.5))
                 for y0, gaya in ((g["batas_bawah"].iloc[0], "dot"), (g["batas_atas"].iloc[0], "dot")):
@@ -302,9 +301,8 @@ def halaman_buku() -> None:
             st.markdown(f"#### Ukuran ikan (ekor per kg): {', '.join(ket)}; ukuran menurut UMKM 3–4 ekor/kg")
             rng = np.random.default_rng(11)
             fig = go.Figure()
-            fig.add_hrect(y0=lo, y1=hi, fillcolor="rgba(19,78,65,0.10)", line_width=0,
-                          annotation_text="Ukuran menurut UMKM: 3–4 ekor/kg", annotation_position="top left",
-                          annotation_font_color=tp.WARNA_UTAMA)
+            fig.add_hrect(y0=lo, y1=hi, fillcolor=tp.isian(tp.WARNA_UTAMA), line_width=0,
+                          annotation_text="Ukuran menurut UMKM: 3–4 ekor/kg", annotation_position="top left")
             for i, p in enumerate(periode_ada):
                 g = ekor[ekor["periode"] == p]
                 fig.add_scatter(x=i + rng.uniform(-0.18, 0.18, len(g)), y=g["ekor_per_kg"], mode="markers",
@@ -317,7 +315,7 @@ def halaman_buku() -> None:
                 fig.add_shape(type="line", x0=i - 0.3, x1=i + 0.3, y0=med, y1=med,
                               line=dict(color=tp.WARNA_UTAMA, width=3))
                 fig.add_annotation(x=i + 0.32, y=med, text=f"tengah {tp.angka(med, 2)}", showarrow=False,
-                                   xanchor="left", font=dict(color=tp.WARNA_UTAMA))
+                                   xanchor="left")
             fig.update_layout(showlegend=False, yaxis=dict(title="ekor per kg", rangemode="tozero"),
                               xaxis=dict(tickvals=list(range(len(periode_ada))),
                                          ticktext=[nama[p] for p in periode_ada], range=[-0.6, len(periode_ada) - 0.2],
@@ -350,7 +348,7 @@ def halaman_buku() -> None:
                                     customdata=tulis["ref"],
                                     hovertemplate="Tertulis \"habis\" (%{customdata})<extra></extra>")
             fig.add_scatter(x=[habis["urutan"]], y=[habis[kolom]], mode="markers+text", name="Stok habis",
-                            marker=dict(symbol="star", size=16, color="#9f1239"), text=[f"habis ({habis['ref']})"],
+                            marker=dict(symbol="star", size=16, color=tp.WARNA_BAHAYA), text=[f"habis ({habis['ref']})"],
                             textposition="middle left", hovertemplate="Stok habis (%{text})<extra></extra>")
             fig.update_layout(xaxis_title="Transaksi ke- (urutan baris di buku)", yaxis_title=f"{satuan} keluar")
             grafik(fig, 360)
@@ -494,7 +492,7 @@ def _pantau_stok(lihat, mulai, selesai, panjang, habis, ekor, kol_stok, batas, t
     satu = "ekor" if ekor else "kg"
     fig = go.Figure()
     fig.add_scatter(x=lihat["tanggal"], y=lihat[kol_stok], mode="lines", name=f"Stok ({satu})",
-                    line=dict(color=tp.WARNA_UTAMA, width=2), fill="tozeroy", fillcolor="rgba(19,78,65,0.10)",
+                    line=dict(color=tp.WARNA_UTAMA, width=2), fill="tozeroy", fillcolor=tp.isian(tp.WARNA_UTAMA),
                     hovertemplate=f"%{{x|%d/%m/%Y}}: %{{y:,.{0 if ekor else 1}f}} {satu}<extra>Stok</extra>")
     panen = lihat[lihat["panen_kg"] > 0]
     if not panen.empty:
@@ -502,8 +500,7 @@ def _pantau_stok(lihat, mulai, selesai, panjang, habis, ekor, kol_stok, batas, t
                         marker=dict(symbol="triangle-up", size=10, color=tp.WARNA_TERJUAL),
                         hovertemplate="%{x|%d/%m/%Y}: panen<extra></extra>")
     fig.add_hline(y=batas, line_dash="dash", line_color=tp.WARNA_PERINGATAN,
-                  annotation_text=f"Batas menipis {teks_batas}", annotation_position="top left",
-                  annotation_font_color=tp.WARNA_PERINGATAN)
+                  annotation_text=f"Batas menipis {teks_batas}", annotation_position="top left")
     fig.update_layout(yaxis_title=satu, xaxis_tickformat="%d/%m/%y", showlegend=False)
     grafik(fig, 320)
 
@@ -577,7 +574,7 @@ def _pantau_penjualan(lihat, mulai, selesai, panjang, ekor, kol_jual, f) -> None
                               "%{customdata[3]} transaksi<extra></extra>")
     if not dihitung.empty:
         fig.add_hline(y=rata, line_dash="dot", line_color=tp.WARNA_ABU, annotation_text="rata-rata saat ada stok",
-                      annotation_position="top left", annotation_font_color=tp.WARNA_ABU)
+                      annotation_position="top left")
     judul_y = {"Terjual": "ekor" if ekor else "kg", "Pendapatan": "Rp", "Transaksi": "transaksi"}[ukuran]
     fig.update_layout(yaxis=dict(title=f"{judul_y} per {satuan_waktu}", tickformat=",.0f"), showlegend=False,
                       xaxis=dict(tickformat={"harian": "%d/%m", "mingguan": "%d/%m/%y", "bulanan": "%m/%Y"}[frek]),
@@ -616,7 +613,7 @@ def _pantau_musim(data, ekor, kol_jual, f) -> None:
     label_sumber("contoh")
     singkat = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
     tahun = sorted(bulanan["tahun"].unique())
-    palet = [tp.WARNA_TERJUAL_MUDA, "#0ea5e9", tp.WARNA_TERJUAL, tp.WARNA_UTAMA]
+    palet = [tp.WARNA_TERJUAL_MUDA, tp.WARNA_ABU, tp.WARNA_TERJUAL, tp.WARNA_UTAMA]
     fig = go.Figure()
     for i, th in enumerate(tahun):
         g = bulanan[bulanan["tahun"] == th]
@@ -624,7 +621,8 @@ def _pantau_musim(data, ekor, kol_jual, f) -> None:
         fig.add_scatter(
             x=g["bulan"], y=g[kol_jual], mode="lines+markers", name=str(th), line=dict(color=warna, width=2),
             legendgroup=str(th), showlegend=False,
-            marker=dict(size=8, color=[warna if p else "white" for p in g["penuh"]], line=dict(color=warna, width=2)),
+            marker=dict(size=8, color=warna, symbol=["circle" if p else "circle-open" for p in g["penuh"]],
+                        line=dict(color=warna, width=2)),
             customdata=[[f"{tp.NAMA_BULAN[b]} {th}", f(v), "" if p else f" (hanya {n} hari data)"]
                         for b, v, p, n in zip(g["bulan"], g[kol_jual], g["penuh"], g["n_hari"])],
             hovertemplate="%{customdata[0]}: %{customdata[1]}%{customdata[2]}<extra></extra>")
@@ -766,7 +764,7 @@ def halaman_perkiraan() -> None:
         y = [stok] + list(tabel["sisa"])
 
         def warna(v: float) -> str:
-            return "#9f1239" if v < 0 else (tp.WARNA_PERINGATAN if v < batas else tp.WARNA_UTAMA)
+            return tp.WARNA_BAHAYA if v < 0 else (tp.WARNA_PERINGATAN if v < batas else tp.WARNA_UTAMA)
 
         def label(v: float) -> str:
             return f"kurang {tp.angka(-v, desimal)}" if v < 0 else tp.angka(v, desimal)
@@ -782,16 +780,16 @@ def halaman_perkiraan() -> None:
         fig.add_bar(x=x, y=y, marker_color=[warna(v) for v in y], text=[label(v) for v in y],
                     textposition="outside", cliponaxis=False, customdata=hover,
                     hovertemplate="%{customdata}<extra></extra>")
-        fig.add_hline(y=0, line_color="#57534e", line_width=1)
+        fig.add_hline(y=0, line_color=tp.WARNA_ABU, line_width=1)
         fig.add_hline(y=batas, line_dash="dash", line_color=tp.WARNA_PERINGATAN,
                       annotation_text=f"Batas menipis {'±' if ekor_mode else ''}{tp.angka(batas, desimal)} {satuan}",
-                      annotation_position="top right", annotation_font_color=tp.WARNA_PERINGATAN)
+                      annotation_position="top right")
         rendah, tinggi = min(min(y), 0), max(max(y), batas)
         jarak = (tinggi - rendah) * 0.18
         fig.update_layout(showlegend=False, yaxis_title=satuan, xaxis_tickangle=0, xaxis_tickfont_size=11, yaxis_range=[rendah - (jarak if rendah < 0 else 0),
                                                                               tinggi + jarak])
         grafik(fig, 340)
-        kaki("Tanggal di bawah tiap minggu adalah hari pertamanya. Hijau: aman. Cokelat: di bawah batas menipis. "
+        kaki("Tanggal di bawah tiap minggu adalah hari pertamanya. Hijau: aman. Kuning: di bawah batas menipis. "
              "Merah: stok tidak cukup, angka di bawah garis nol adalah kekurangannya. Perkiraan terjual per minggu "
              "adalah selisih keluaran model untuk 7, 14, 21, dan 28 hari.")
 

@@ -315,5 +315,5 @@ Tabel ini hanya mencakup isi repositori Data Science. Pekerjaan tim Full Stack d
 
 | Nama | Peran | Kontribusi |
 |---|---|---|
-| Emilio Sinji | Data Science | Pembersihan data dan analisis P1–P6, notebook model permintaan Random Forest dan file ekspornya, serta dasbor Streamlit (versi awal) |
+| Emilio Sinji | Data Science | Pembersihan data dan analisis P1–P6, notebook model permintaan Random Forest dan file ekspornya, dasbor Streamlit, serta deployment dasbor di Streamlit Community Cloud |
 | Arbaz Ferdiansah | Data Science | Pertanyaan bisnis, pengumpulan dan penilaian data, perapian analisis P1–P6, data demo web dan generatornya, data untuk tim AI Engineer, perapian dan pengembangan dasbor, serta dokumentasi (README, kamus data) |
