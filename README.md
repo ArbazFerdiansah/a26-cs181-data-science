@@ -138,7 +138,7 @@ Rincian halaman, sumber data, dan deploy ada di [`dashboard/README.md`](dashboar
 # Test notebook analisis (63 test): menjalankan semua sel, hasilnya disimpan ke folder uji_notebook/
 jupyter nbconvert --to notebook --execute "notebooks/Capstone Project Asah 2026.ipynb" --output-dir uji_notebook
 
-# Test dasbor (29 test)
+# Test dasbor (32 test)
 pip install pytest
 python -m pytest dashboard/tests
 ```
@@ -183,7 +183,7 @@ asli = penjualan[penjualan["sumber_data"] == "asli"]    # label sumber data
 Arti setiap kolom, tipe, dan satuan ada di [`docs/kamus_data.md`](docs/kamus_data.md). Sebelum memuat file, nama dan tipe kolomnya bisa diperiksa dengan fungsi `cek_kolom` di notebook (bagian Pemeriksaan Ketepatan dan Data untuk Tim Lain): file dengan kolom hilang atau tipe salah akan terdeteksi.
 
 ## 8. Hasil Pengujian
-Test notebook analisis dijalankan dengan `unittest` di notebook: **63 test, semuanya lulus** (25 test fungsi cleaning, 12 test pemeriksaan ketepatan, pengecek kolom, dan indikator, 9 test data demo web, serta 17 test data chatbot). Jika `data/sintetis/` atau `data/sintetis/chatbot/` kosong, test data demo web atau data chatbot dilewati dengan pesan. Test dasbor dijalankan dengan `pytest`: **29 test, semuanya lulus**. Cara menjalankan keduanya ada di bagian 6. Hasil uji model prediksi ada di bagian 10.
+Test notebook analisis dijalankan dengan `unittest` di notebook: **63 test, semuanya lulus** (25 test fungsi cleaning, 12 test pemeriksaan ketepatan, pengecek kolom, dan indikator, 9 test data demo web, serta 17 test data chatbot). Jika `data/sintetis/` atau `data/sintetis/chatbot/` kosong, test data demo web atau data chatbot dilewati dengan pesan. Test dasbor dijalankan dengan `pytest`: **32 test, semuanya lulus**. Cara menjalankan keduanya ada di bagian 6. Hasil uji model prediksi ada di bagian 10.
 
 | No | Pengujian (rencana pengujian Project Plan) | Status | Lokasi bukti |
 |---|---|---|---|
@@ -219,6 +219,7 @@ notebooks/               Capstone Project Asah 2026.ipynb (analisis data asli)
 src/                     skrip gathering, pembuatan data demo web, dan data chatbot
 models/                  model prediksi permintaan (.joblib) dan README isi folder
 models/dashboard/        file keluaran notebook model yang dibaca dasbor
+models/prediksi_stok_web.json  hasil prediksi stok untuk web admin tim Full Stack
 dashboard/               aplikasi Streamlit, template unggahan, dan test (dashboard/tests/)
 .streamlit/config.toml   tema dasbor (dibaca Streamlit dari root repositori)
 requirements.txt         pustaka untuk notebook dan skrip src/
@@ -239,6 +240,7 @@ dashboard/requirements.txt   pustaka untuk dasbor (dipakai Streamlit Community C
 | `docs/pertanyaan_bisnis.md`, `docs/catatan_gathering.md` | Rincian pertanyaan bisnis dan proses pengumpulan data | Main Quest |
 | `docs/kamus_data.md` | Bagian 1–8: data analisis dan data demo web; bagian 9: data chatbot; bagian 10: model | Main Quest (1–8); Side Quest: Penyediaan Data untuk Model AI (9) dan Model Prediksi (10) |
 | `notebooks/Capstone Project Asah 2026 Model Prediksi.ipynb`, `models/` | Model prediksi permintaan, evaluasi, file keluaran | Side Quest: Model Prediksi untuk Fitur Aplikasi |
+| `dashboard/ekspor_prediksi_web.py`, `models/prediksi_stok_web.json` | Hasil prediksi stok untuk ditampilkan di web admin | Side Quest: Model Prediksi untuk Fitur Aplikasi (integrasi hasil prediksi ke aplikasi web) |
 | `dashboard/`, `.streamlit/config.toml` | Dasbor Streamlit | Side Quest: Dasbor untuk Memantau Bisnis |
 
 ## 10. Dasbor dan Model Prediksi
@@ -283,6 +285,8 @@ RMSE, bias, WAPE, dan R² untuk semua kombinasi ada di `models/dashboard/evaluas
 **Pemilihan model.** Random Forest 28 fitur dipilih karena MAE-nya paling kecil di semua horizon, untuk kg maupun ekor. Feature engineering menurunkan MAE 13–56% untuk kg dan 22–57% untuk ekor dibanding 8 fitur; penurunan terbesar ada di horizon 14–28 hari. Pada horizon 7 hari, model 28 fitur punya MAE lebih kecil tetapi RMSE lebih besar (kg 1,44 vs 1,31), artinya kesalahan rata-ratanya lebih kecil tetapi sesekali meleset lebih jauh.
 
 **Pemakaian di dasbor.** Halaman Perkiraan memakai keluaran langsung model untuk 7, 14, 21, dan 28 hari, beserta MAE-nya sebagai angka ±. Notebook juga berisi proyeksi rekursif untuk durasi bebas (prediksi 7 hari dibagi 7 lalu diulang per hari), tetapi proyeksi itu tidak diuji pada data uji, jadi tidak dipakai di halaman Perkiraan.
+
+**Hasil prediksi untuk aplikasi web.** Web tim Full Stack (React dan Express) tidak menjalankan model. Hasil prediksi diserahkan sebagai satu file JSON, `models/prediksi_stok_web.json`, yang dibuat oleh `python dashboard/ekspor_prediksi_web.py` dengan model, data contoh, dan fungsi yang sama dengan halaman Perkiraan. Isinya stok pada tanggal acuan (23 Des 2026), perkiraan terjual 28 hari beserta MAE-nya, tanggal stok diperkirakan habis, kekurangan, serta terjual, sisa, dan status (aman, menipis, kurang) per minggu, dalam kg dan ekor, dengan label "Hasil model" dan "Data contoh". Test `dashboard/tests/test_ekspor_prediksi_web.py` memastikan isi file sama dengan halaman Perkiraan dan sama dengan hasil membuat ulang. Prediksi dibuat sekali (batch), bukan dijalankan langsung dari data web, karena model dilatih pada data contoh yang sudah final: menjalankannya pada data yang kelak dicatat UMKM akan menghasilkan angka dari model yang belum pernah melihat data asli. Arti setiap field ada di `docs/kamus_data.md` bagian 10.6.
 
 **Keterbatasan.**
 - Model dilatih dan diuji pada data contoh. Pola musim di data contoh berasal dari aturan pembuat data (`docs/kamus_data.md` bagian 4.8), jadi hasil uji menunjukkan model bisa menangkap pola itu, bukan bahwa pola yang sama terjadi di UMKM.

@@ -45,7 +45,11 @@ pip install pytest
 python -m pytest dashboard/tests
 ```
 
-Test memeriksa bahwa angka dasbor sama dengan sumbernya: indikator buku sama dengan `indikator_analisis.csv`, stok keluar per bulan, titik habis, tiga tulisan "habis", dan kelengkapan pencatatan sama dengan hasil notebook analisis, batas wajar IQR menghasilkan penanda yang sama dengan `harga_di_luar_iqr`, riwayat harian sama dengan transaksi selesai, salinan harga pasar sama dengan sumber FishInfo, stok akhir sama dengan saldo mutasi, neraca stok di rentang mana pun cocok dengan stok harian dan transaksi selesai, proyeksi model sama dengan ekspor notebook, perkiraan di halaman sama dengan keluaran langsung model dan MAE-nya sama dengan file evaluasi, tidak ada kolom nama pembeli, dan unggahan berformat angka Indonesia terbaca benar.
+Test memeriksa bahwa angka dasbor sama dengan sumbernya: indikator buku sama dengan `indikator_analisis.csv`, stok keluar per bulan, titik habis, tiga tulisan "habis", dan kelengkapan pencatatan sama dengan hasil notebook analisis, batas wajar IQR menghasilkan penanda yang sama dengan `harga_di_luar_iqr`, riwayat harian sama dengan transaksi selesai, salinan harga pasar sama dengan sumber FishInfo, stok akhir sama dengan saldo mutasi, neraca stok di rentang mana pun cocok dengan stok harian dan transaksi selesai, proyeksi model sama dengan ekspor notebook, perkiraan di halaman sama dengan keluaran langsung model dan MAE-nya sama dengan file evaluasi, file hasil prediksi untuk web sama dengan halaman Perkiraan, tidak ada kolom nama pembeli, dan unggahan berformat angka Indonesia terbaca benar.
+
+## Hasil prediksi untuk web admin
+
+`python dashboard/ekspor_prediksi_web.py` (dari root repo) menulis `models/prediksi_stok_web.json` dengan fungsi yang sama dengan halaman Perkiraan. File ini diserahkan ke tim Full Stack untuk kartu "Perkiraan stok" di web admin; web tidak menjalankan model. Data contoh sudah final, jadi file cukup dibuat sekali. Arti field ada di `docs/kamus_data.md` bagian 10.6.
 
 ## Deploy
 

@@ -464,3 +464,28 @@ Contoh proyeksi rekursif 6 bulan dari 23 Des 2026 tanpa rencana panen (182 baris
 - `dashboard/ringkasan_penjualan_musiman_sintetis.csv`: satu baris per kategori (`Hari biasa`, `Menjelang/sekitar Idul Fitri`, `Menjelang Tahun Baru`) dengan `jumlah_hari`, `rata_penjualan_kg_per_hari`, `median_penjualan_kg_per_hari`, `total_penjualan_kg`, `rata_penjualan_ekor_per_hari`. Pola musimnya berasal dari aturan data demo (bagian 4.8), bukan bukti pola di UMKM.
 - `dashboard/benchmark_harga_external.csv`: salinan baris Gurami dari `data/external/fishinfo_harga_gurami_ringkasan.csv`, kolomnya sama dengan bagian 8.
 - `dashboard/metadata_model_permintaan.json`: keterangan model (target, horizon, rumus stok, label data, peringatan) dan path file keluaran saat notebook dijalankan. Path itu berasal dari Colab dan tidak dipakai dasbor.
+
+### 10.6 `prediksi_stok_web.json` (hasil prediksi untuk web admin)
+Dibuat oleh `python dashboard/ekspor_prediksi_web.py` dari model, data contoh, dan fungsi yang sama dengan halaman Perkiraan dasbor; isinya dijaga test `dashboard/tests/test_ekspor_prediksi_web.py`. Semua angka **sintetis** (data contoh sampai tanggal acuan), bukan data asli UMKM. Angka disimpan dengan 3 desimal; untuk tampilan, bulatkan nilai mutlaknya (ekor tanpa desimal, kg 1 desimal).
+
+| Field | Tipe | Arti |
+|---|---|---|
+| `versi_format` | teks | Versi format file, sekarang `1.0` |
+| `sumber_data` | teks | Selalu `sintetis` |
+| `label.hasil`, `label.data` | teks | Label yang wajib tampil di web: `Hasil model` dan `Data contoh s.d. <tanggal acuan>` |
+| `keterangan` | teks | Penjelasan singkat sumber dan batas berlakunya angka |
+| `model.nama`, `model.file`, `model.sha256` | teks | Nama model, lokasi file di repo DS, dan SHA256 file model yang dipakai |
+| `tanggal_acuan` | tanggal (YYYY-MM-DD) | Tanggal terakhir data contoh; perkiraan dihitung untuk 28 hari setelahnya |
+| `stok_acuan.kg`, `stok_acuan.ekor` | angka | Stok kolam penjualan pada tanggal acuan |
+| `batas_menipis.kg`, `batas_menipis.ekor` | angka | Batas stok menipis dari pengaturan toko (10 kg); dalam ekor = 10 kg × rata-rata ekor per kg, dibulatkan |
+| `perkiraan_habis.tanggal`, `perkiraan_habis.hari_setelah_acuan` | tanggal, bilangan bulat | Hari pertama perkiraan terjual kumulatif melewati stok (paling awal dari hitungan kg dan ekor); `null` jika stok cukup 28 hari |
+| `terjual_28_hari.kg`, `terjual_28_hari.ekor` | angka | Perkiraan penjualan yang terlayani selama 28 hari (keluaran model horizon 28 hari) |
+| `rata_meleset_28_hari.kg`, `rata_meleset_28_hari.ekor` | angka | MAE model horizon 28 hari pada data uji (rata-rata meleset), bukan rentang keyakinan |
+| `kekurangan_28_hari.kg`, `kekurangan_28_hari.ekor` | angka | Kekurangan stok di akhir 28 hari tanpa panen tambahan; 0 jika cukup |
+| `per_minggu[].minggu` | bilangan bulat | Minggu ke-1 sampai ke-4 setelah tanggal acuan |
+| `per_minggu[].mulai`, `per_minggu[].selesai` | tanggal | Hari pertama dan terakhir minggu itu |
+| `per_minggu[].terjual_kg`, `per_minggu[].terjual_ekor` | angka | Perkiraan terjual dalam minggu itu (selisih dua keluaran model berurutan) |
+| `per_minggu[].sisa_kg`, `per_minggu[].sisa_ekor` | angka | Sisa stok di akhir minggu; negatif berarti kurang |
+| `per_minggu[].status` | teks | `aman`, `menipis` (sisa di bawah batas menipis), atau `kurang` (sisa negatif); yang paling buruk dari hitungan kg dan ekor |
+| `pembulatan` | teks | Aturan pembulatan untuk tampilan |
+| `tautan_rincian` | teks (URL) | Halaman Perkiraan di dasbor untuk grafik, akurasi, dan simulasi rencana panen |
