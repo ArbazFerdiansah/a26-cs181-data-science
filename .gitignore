@@ -231,3 +231,6 @@ __marimo__/
 
 # Catatan kerja pribadi (berisi kontak PIC), tidak diunggah
 Claude outputs/
+
+# Hasil menjalankan test notebook (README bagian 6)
+uji_notebook/
