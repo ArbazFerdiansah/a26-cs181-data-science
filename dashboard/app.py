@@ -642,8 +642,7 @@ def _pantau_musim(data, ekor, kol_jual, f) -> None:
 # ---------------------------------------------------------------------------
 def halaman_perkiraan() -> None:
     st.title("Perkiraan kebutuhan stok")
-    label_sumber("model")
-    label_sumber("contoh")
+    label_sumber("model", "contoh")
     (data, _), produk = data_pantau()
     akhir = data["tanggal"].max()
     stok_kg = float(data["stok_kg"].iloc[-1])
@@ -660,12 +659,15 @@ def halaman_perkiraan() -> None:
     n_minggu = len(hasil)
     tgl_akhir = hasil["tanggal_akhir"].iloc[-1]
 
-    satuan = st.segmented_control("Hitung dalam", ["ekor", "kg"], default="ekor", key="satuan") or "ekor"
+    satuan = st.segmented_control("Hitung dalam", ["ekor", "kg"], default="ekor", key="satuan",
+                                  bind="query-params") or "ekor"
     ekor_mode = satuan == "ekor"
     stok = stok_ekor if ekor_mode else stok_kg
     desimal = 0 if ekor_mode else 1
     rasio = stok_ekor / stok_kg if stok_kg > 0 else float(hasil["ekor"].iloc[-1] / hasil["kg"].iloc[-1])
-    batas = produk["batas_stok_menipis_kg"] * (rasio if ekor_mode else 1)
+    # Batas menipis dalam ekor memakai ukuran rata-rata di pengaturan toko, sama dengan halaman Pantau.
+    batas = round(produk["batas_stok_menipis_kg"] * produk["rata_ikan_per_kg"]) if ekor_mode \
+        else produk["batas_stok_menipis_kg"]
 
     def f(nilai: float) -> str:
         return f"{tp.angka(nilai, desimal)} {satuan}"
@@ -715,6 +717,8 @@ def halaman_perkiraan() -> None:
         if hari is not None:
             bagian = [f"{tp.angka(kurang_ekor)} ekor"] if kurang_ekor >= 0.5 else []
             bagian += [f"{tp.angka(kurang_kg, 1)} kg"] if kurang_kg >= 0.05 else []
+            if not ekor_mode:
+                bagian = bagian[::-1]
             teks_kurang = f"{bagian[0]} ({bagian[1]})" if len(bagian) == 2 else (bagian[0] if bagian else f(0))
             pesan = (f"**Stok diperkirakan habis sekitar {tp.tanggal(tgl_habis)} ({int(hari)} hari lagi).** "
                      f"Sampai {tp.tanggal(tgl_akhir)} masih kurang sekitar **{teks_kurang}**")
@@ -732,14 +736,22 @@ def halaman_perkiraan() -> None:
 
     with slot_kpi:
         b1, b2, b3 = st.columns(3)
-        kpi(b1, f"Stok per {tp.tanggal(akhir)}", f"{tp.angka(stok_ekor)} ekor · {tp.angka(stok_kg, 1)} kg",
-            bantuan="Stok terakhir di data contoh.")
-        kpi(b2, f"Perkiraan terjual {n_minggu} minggu",
-            f"{tp.angka(hasil['ekor'].iloc[-1])} ekor · {tp.angka(hasil['kg'].iloc[-1], 1)} kg",
-            f"±{tp.angka(mae.loc[n_akhir, 'mae_ekor'])} ekor · ±{tp.angka(mae.loc[n_akhir, 'mae_kg'], 1)} kg",
-            "Penjualan yang terlayani, bukan seluruh permintaan. Angka ± adalah rata-rata meleset model pada "
-            "data uji.", warna_delta="off", panah="off", keterangan_delta="rata-rata meleset")
-        kpi(b3, "Stok habis sekitar", tp.tanggal(tgl_habis) if tgl_habis is not None else f"Cukup {n_minggu} minggu",
+        lain = "kg" if ekor_mode else "ekor"
+
+        def f_lain(nilai_ekor: float, nilai_kg: float) -> str:
+            return f"{tp.angka(nilai_kg, 1)} kg" if ekor_mode else f"{tp.angka(nilai_ekor)} ekor"
+
+        jual_ekor, jual_kg = float(hasil["ekor"].iloc[-1]), float(hasil["kg"].iloc[-1])
+        mae_ekor, mae_kg = float(mae.loc[n_akhir, "mae_ekor"]), float(mae.loc[n_akhir, "mae_kg"])
+        kpi(b1, f"Stok per {tp.tanggal(akhir)}", f(stok), f"setara {f_lain(stok_ekor, stok_kg)}",
+            "Stok terakhir di data contoh.", warna_delta="off", panah="off")
+        kpi(b2, f"Perkiraan terjual {n_minggu} minggu", f(jual_ekor if ekor_mode else jual_kg),
+            f"±{f(mae_ekor if ekor_mode else mae_kg)}",
+            f"Dalam {lain}: {f_lain(jual_ekor, jual_kg)} ±{f_lain(mae_ekor, mae_kg)}. Penjualan yang terlayani, "
+            "bukan seluruh permintaan. Angka ± adalah rata-rata meleset model pada data uji.",
+            warna_delta="off", panah="off", keterangan_delta="rata-rata meleset")
+        kpi(b3, "Stok habis sekitar",
+            tp.tanggal_singkat(tgl_habis) if tgl_habis is not None else f"Cukup {n_minggu} minggu",
             f"{int(hari)} hari lagi" if hari is not None else None,
             "Dihitung dari perkiraan terjual dan stok sekarang, ditambah rencana panen bila diisi.",
             warna_delta="off", panah="off")
@@ -769,7 +781,7 @@ def halaman_perkiraan() -> None:
                     hovertemplate="%{customdata}<extra></extra>")
         fig.add_hline(y=0, line_color="#57534e", line_width=1)
         fig.add_hline(y=batas, line_dash="dash", line_color=tp.WARNA_PERINGATAN,
-                      annotation_text=f"Batas menipis {tp.angka(batas, desimal)} {satuan}",
+                      annotation_text=f"Batas menipis {'±' if ekor_mode else ''}{tp.angka(batas, desimal)} {satuan}",
                       annotation_position="top right", annotation_font_color=tp.WARNA_PERINGATAN)
         rendah, tinggi = min(min(y), 0), max(max(y), batas)
         jarak = (tinggi - rendah) * 0.18
