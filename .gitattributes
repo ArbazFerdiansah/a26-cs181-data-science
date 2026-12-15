@@ -1,0 +1,11 @@
+# Akhir baris di repo selalu LF. Di Windows, Git boleh menulis CRLF di folder kerja
+# tanpa dianggap perubahan, jadi tidak ada perubahan palsu saat commit atau checkout.
+* text=auto
+
+# File biner, tidak pernah diubah akhir barisnya.
+*.joblib binary
+*.pkl binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.xlsx binary
