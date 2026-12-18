@@ -2,7 +2,7 @@
 
 Repositori jalur **Data Science** Capstone Project Asah 2026, tim **A26-CS181**.
 
-Isi utama: analisis buku penjualan UMKM (data asli, bagian 1–5), data untuk tim Full Stack dan AI Engineer (bagian 7), serta dasbor Streamlit dan model prediksi permintaan (bagian 10–11). Dasbor: https://dasbor-gurami-mang-ujang.streamlit.app/
+Isi utama: analisis buku penjualan UMKM (data asli, bagian 1–5), data untuk tim Full Stack dan AI Engineer (bagian 7), serta dashboard Streamlit dan model prediksi permintaan (bagian 10–11). Dashboard: https://dasbor-gurami-mang-ujang.streamlit.app/
 
 ## 1. Masalah dan Peran Data
 
@@ -20,7 +20,7 @@ Tim Data Science mengubah catatan buku menjadi data yang terstruktur dan dapat d
 2. **Menganalisis inventaris dan penjualan**, termasuk rekapitulasi transaksi, pendapatan, harga per kg, dan perbandingan antarperiode, untuk menjawab pertanyaan bisnis.
 3. **Menyediakan data** untuk tim lain: dataset bersih dan file indikator hasil analisis untuk dashboard tim Full Stack, format data demo web (data sintetis berlabel) yang diikuti web tim Full Stack, serta dataset intent dan data pengetahuan produk (sumber RAG) untuk chatbot tim AI Engineer.
 4. **Menyajikan temuan** dalam bahasa yang mudah dipahami pemilik UMKM sebagai bahan pertimbangan, misalnya dalam menyiapkan stok menjelang periode ramai.
-5. **Dasbor dan model prediksi permintaan:** dasbor Streamlit untuk pemilik (hasil analisis buku, pemantauan stok dan penjualan, perkiraan kebutuhan stok) dan model Random Forest yang memperkirakan penjualan 7–28 hari ke depan pada data contoh (bagian 10).
+5. **Dashboard dan model prediksi permintaan:** dasbor Streamlit untuk pemilik (hasil analisis buku, pemantauan stok dan penjualan, perkiraan kebutuhan stok) dan model Random Forest yang memperkirakan penjualan 7–28 hari ke depan pada data contoh (bagian 10).
 
 ### Keterbatasan data
 - Data asli hanya tersedia untuk **dua periode**: Februari 2026 dan Juni 2026.
@@ -127,7 +127,7 @@ Kedua notebook membaca data dari `../data/`, jadi buka notebook dari folder `not
 
 **Notebook model.** Jalankan semua sel dari atas: model dan file keluarannya ditulis ulang ke `models/`. Model hasil jalankan ulang sama persis (Random Forest memakai `random_state = 42`), tetapi beberapa angka di file CSV bisa berbeda di digit ke-15 karena urutan hitung desimal di komputer yang berbeda, dan path di `metadata_model_permintaan.json` mengikuti tempat notebook dijalankan. File di `models/` yang ada di repositori adalah file yang dipakai dasbor, jadi hasil jalankan ulang tidak perlu di-commit kecuali modelnya memang diubah.
 
-**Dasbor.** Dari root repositori:
+**Dashboard.** Dari root repositori:
 ```bash
 pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
@@ -249,10 +249,10 @@ dashboard/requirements.txt   pustaka untuk dasbor (dipakai Streamlit Community C
 | `dashboard/ekspor_prediksi_web.py`, `models/prediksi_stok_web.json` | Hasil prediksi stok untuk ditampilkan di web admin | Side Quest: Model Prediksi untuk Fitur Aplikasi (integrasi hasil prediksi ke aplikasi web) |
 | `dashboard/`, `.streamlit/config.toml` | Dasbor Streamlit | Side Quest: Dasbor untuk Memantau Bisnis |
 
-## 10. Dasbor dan Model Prediksi
+## 10. Dashboard dan Model Prediksi
 
-### Dasbor
-Dasbor Streamlit untuk pemilik usaha: https://dasbor-gurami-mang-ujang.streamlit.app/ (tautannya dipasang di menu admin web toko). Halamannya:
+### Dashboard
+Dashboard Streamlit untuk pemilik usaha: https://dasbor-gurami-mang-ujang.streamlit.app/ (tautannya dipasang di menu admin web toko). Halamannya:
 
 | Halaman | Isi | Data |
 |---|---|---|
@@ -303,7 +303,7 @@ RMSE, bias, WAPE, dan R² untuk semua kombinasi ada di `models/dashboard/evaluas
 
 ## 11. Tautan Model ML
 - **Unduh model:** [folder model di Google Drive](https://drive.google.com/drive/folders/1sCSZUXUB_MYNJPBQbM7qTNJhD-JNfIBY?usp=drive_link), berisi `model_permintaan_ikan.joblib`, `evaluasi_model_permintaan_7_14_21_28_hari.csv`, `riwayat_harian_penjualan_stok_sintetis.csv`, `metadata_model_permintaan.json`, dan `prediksi_stok_web.json`.
-- File yang sama ada di `models/` karena dibaca dasbor (`model_permintaan_ikan.joblib` identik byte per byte).
+- File yang sama ada di `models/` karena dibaca dashboard (`model_permintaan_ikan.joblib` identik byte per byte).
 - Memuat model butuh `scikit-learn==1.6.1` dan `joblib==1.6.0` (sudah ada di `requirements.txt`):
 
 ```python
