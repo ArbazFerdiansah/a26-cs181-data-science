@@ -53,4 +53,4 @@ Test memeriksa bahwa angka dasbor sama dengan sumbernya: indikator buku sama den
 
 ## Deploy
 
-Streamlit Community Cloud, entrypoint `dashboard/app.py`, Python 3.13. Tema ada di `.streamlit/config.toml` di root repo: `[theme.light]` dan `[theme.dark]` memakai warna sistem desain web toko, bawaannya mengikuti pengaturan perangkat, dan pemilik bisa memilih System, Light, atau Dark lewat menu ⋮. Grafik memakai `theme="streamlit"` sehingga teks, sumbu, dan garis bantu ikut berganti tanpa memuat ulang; warna data dipilih agar kontrasnya minimal 3:1 di kedua mode. Dasbor tidak memakai secret.
+Dilakukan dengan menggunakan Streamlit Community Cloud, entrypoint `dashboard/app.py`, Python 3.13. Tema ada di `.streamlit/config.toml` di root repo: `[theme.light]` dan `[theme.dark]` memakai warna sistem desain web toko, bawaannya mengikuti pengaturan perangkat, dan pemilik bisa memilih System, Light, atau Dark lewat menu ⋮. Grafik memakai `theme="streamlit"` sehingga teks, sumbu, dan garis bantu ikut berganti tanpa memuat ulang; warna data dipilih agar kontrasnya minimal 3:1 di kedua mode. Dasbor tidak memakai secret.
