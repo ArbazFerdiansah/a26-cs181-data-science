@@ -1,6 +1,6 @@
 # Dasbor Penjualan Gurami Mang Ujang
 
-Dasbor Streamlit untuk pemilik usaha: ringkasan buku penjualan 2026, pemantauan stok dan penjualan, perkiraan kebutuhan stok, serta unggah data transaksi. Tautannya dipasang di menu admin web toko.
+Dashboard Streamlit untuk pemilik usaha: ringkasan buku penjualan 2026, pemantauan stok dan penjualan, perkiraan kebutuhan stok, serta unggah data transaksi. Tautannya dipasang di menu admin web toko.
 
 ## Halaman
 
@@ -27,7 +27,7 @@ Tab dan pilihan bulan di halaman Buku tersimpan di alamat, jadi tautan bisa lang
 | Batas stok menipis | `data/sintetis/produk_toko.csv` |
 | Model dan evaluasinya | `models/model_permintaan_ikan.joblib`, `models/dashboard/evaluasi_model_permintaan_7_14_21_28_hari.csv` |
 
-Model Random Forest dan file di `models/dashboard/` adalah hasil `notebooks/Capstone Project Asah 2026 Model Prediksi.ipynb` (notebook model permintaan yang dikerjakan Emilio) dan dipakai dasbor tanpa diubah; `models/prediksi_stok_web.json` dibuat oleh `dashboard/ekspor_prediksi_web.py`. Isi tiap file ada di `models/README.md` dan arti kolomnya di `docs/kamus_data.md` bagian 10. Path Google Drive di `metadata_model_permintaan.json` berasal dari saat notebook dijalankan di Colab dan tidak dipakai dasbor.
+Model Random Forest dan file di `models/dashboard/` adalah hasil `notebooks/Capstone Project Asah 2026 Model Prediksi.ipynb` (notebook model permintaan yang dikerjakan Emilio) dan dipakai dashboard tanpa diubah; `models/prediksi_stok_web.json` dibuat oleh `dashboard/ekspor_prediksi_web.py`. Isi tiap file ada di `models/README.md` dan arti kolomnya di `docs/kamus_data.md` bagian 10. Path Google Drive di `metadata_model_permintaan.json` berasal dari saat notebook dijalankan di Colab dan tidak dipakai dashboard.
 
 ## Menjalankan di komputer
 
