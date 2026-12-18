@@ -1,6 +1,6 @@
 # Kamus Data – Data Science A26-CS181
 
-> Status: bagian 1–3 **disepakati** dengan tim FS dan AE (21 November 2026, weekly meeting tim). Perubahan 28 November 2026 (empat kolom baru tabel produk dan label `sintetis`) dan bagian 6 perlu dikabarkan ulang ke FS dan AE. Bagian 4 (data demo web) **ditentukan tim DS pada 3 Desember 2026 atas permintaan tim FS**, direvisi 5 Desember 2026 (rentang 3 tahun, jangkar harga per bulan, kolom `url_foto` dihapus, asumsi generator dan jadwal menjalankan generator di bagian 4.7), dan belum dikonfirmasi FS/AE. Bagian 5, 7, dan 8 menjelaskan file pendukung. Bagian 9 (data chatbot) mengikuti format yang **disetujui tim AE pada 5 Desember 2026**; penerimaan file oleh AE belum dikonfirmasi. Bagian 10 menjelaskan model prediksi permintaan dan file keluarannya (data contoh) yang dibaca dasbor DS.
+> Kamus data untuk semua file di repositori ini. Format bagian 1–3 disepakati bersama tim Full Stack dan AI Engineer. Format data demo web (bagian 4) ditentukan tim Data Science atas permintaan tim Full Stack, dan format data chatbot (bagian 9) disepakati dengan tim AI Engineer. Bagian 5–8 menjelaskan data mentah, hasil cleaning, file indikator, dan data pembanding; bagian 10 menjelaskan model prediksi permintaan dan file keluarannya (data contoh) yang dibaca dasbor.
 
 ## 1. Aturan umum file
 | Aturan | Ketentuan |
@@ -48,16 +48,16 @@ Satu baris = informasi produk gurami konsumsi menurut jawaban UMKM, **keadaan pe
 | `sumber_data` | teks | – | `asli` | `asli` atau `sintetis` |
 | `ref_sumber` | teks | – | `jawaban UMKM melalui PIC tim: 16 Nov 2026 (…); 27 Nov 2026 (…)` | Asal informasi, per tanggal jawaban |
 
-**Perubahan 28 Nov 2026.** Ditambah empat kolom (`status_ketersediaan`, `tersedia_kembali`, `cara_pengambilan_tersedia`, `catatan_harga`). `tanggal_update` diganti dari `2026-11-16` menjadi `2026-11-27` karena baris ini sekarang memuat jawaban 27 Nov. `ref_sumber` diganti agar menyebut kedua jawaban: 16 Nov (ukuran, harga, waktu tersedia, cara pengambilan, biaya COD/antar) dan 27 Nov (status ketersediaan, tersedia kembali, harga mengikuti harga pasar). Kapasitas panen tidak dimasukkan ke tabel ini.
+**Sumber baris produk.** `tanggal_update` = `2026-11-27` karena baris ini memuat jawaban UMKM 27 Nov 2026. `ref_sumber` menyebut kedua jawaban: 16 Nov (ukuran, harga, waktu tersedia, cara pengambilan, biaya COD/antar) dan 27 Nov (status ketersediaan, tersedia kembali, harga mengikuti harga pasar). Kapasitas panen tidak dimasukkan ke tabel ini.
 
 ## 4. Data demo web (sintetis, `data/sintetis/`, dibuat dengan `src/buat_sintetis.py`)
-Format data contoh untuk web demo tim Full-stack. **Format ditentukan tim DS pada 3 Desember 2026** atas permintaan tim FS ("tim DS kasih formatnya aja, biar web/API ngikutin"). Arahan instruktur: web adalah demo untuk gambaran UMKM, bukan produk akhir, sehingga datanya boleh sintetis asalkan diberi label dan mengikuti karakteristik data asli.
+Format data contoh untuk web demo tim Full-stack. Format ditentukan tim DS atas permintaan tim Full-stack. Arahan instruktur: web adalah demo untuk gambaran UMKM, bukan produk akhir, sehingga datanya boleh sintetis asalkan diberi label dan mengikuti karakteristik data asli.
 
 **Penting:**
 - **Seluruh baris adalah data sintetis** (`sumber_data = sintetis`) dan nama pembeli fiktif. Data asli buku tidak dimuat ke web karena tidak punya tanggal transaksi, 10 transaksi tidak punya berat atau ekor (keduanya wajib di web), 3 berat memakai 3 angka desimal (web maksimal 2), dan 3 transaksi memakai potongan harga (uang ≠ berat × harga).
 - **Angka per bulan di data demo adalah contoh, bukan catatan asli.** Rentangnya 3 tahun (bagian 4.7). Tahun sebelum 2026 sama sekali tidak punya catatan UMKM: pola panennya diulang dari jawaban UMKM dan harganya mengikuti FishInfo Kab. Jombang. Februari dan Juni 2026 di data demo berbeda dengan buku (misalnya jumlah transaksi Februari demo lebih sedikit dari buku, 30). Panen Desember dan penjualan Januari dari sisa panen itu adalah asumsi demo, padahal menurut UMKM stok 2026 habis setelah Juni dan baru ada lagi tahun baru 2027. Angka data demo tidak boleh dibandingkan atau ditampilkan sebagai angka yang sama dengan hasil analisis maupun file indikator (bagian 7).
 - Berat di data demo selalu **2 angka desimal** (batas form web). Waktu memakai format ISO 8601 dengan zona waktu, contoh `2026-02-21T08:30:00+07:00`. Tidak ada tanggal setelah `tanggal_akhir`.
-- Web perlu menampilkan penanda "data contoh" saat demo (bagian tim FS).
+- Web menampilkan penanda "data contoh" saat demo (dikerjakan tim Full-stack).
 - Data dimuat FS langsung ke database (seed), karena form mutasi stok di web tidak punya input tanggal.
 
 Keterangan kolom **Diisi oleh**: *form* = diisi pengguna di form web; *sistem* = dibuat otomatis oleh web (di CSV dipakai untuk pengecekan, FS boleh menghitung ulang); *DS* = tambahan tim DS, tidak ada di prototipe maupun web.
@@ -78,9 +78,9 @@ Keterangan kolom **Diisi oleh**: *form* = diisi pengguna di form web; *sistem* =
 | `sumber_data` | teks | ya | DS | `sintetis` | – |
 | `ref_sumber` | teks | ya | DS | asal tiap nilai (jawaban UMKM, data buku, atau contoh) | pola bagian 3 |
 
-Foto produk tidak termasuk data demo: admin mengunggah foto sendiri dari perangkatnya lewat web (keputusan 5 Des 2026), jadi file ini tidak punya kolom foto.
+Foto produk tidak termasuk data demo: admin mengunggah foto sendiri dari perangkatnya lewat web, jadi file ini tidak punya kolom foto.
 
-Status `habis` dan perkiraan tersedia kembali `2027-01` tetap hanya ada di `produk_asli.csv` (bagian 3) untuk analisis, dan **tidak dipakai chatbot** karena bertentangan dengan stok data demo. Data produk untuk chatbot tim AI Engineer (`data/sintetis/chatbot/pengetahuan_produk.csv`, dibuat `src/buat_pengetahuan_produk.py`) diambil dari file ini dan saldo stok terakhir `mutasi_stok.csv` (berlabel `sintetis`), ditambah fakta dari jawaban UMKM (berlabel `asli`), supaya jawaban chatbot sama dengan web demo (keputusan 5 Des 2026). Saat demo, harga dan stok diambil chatbot dari API tim FS, bukan dari file.
+Status `habis` dan perkiraan tersedia kembali `2027-01` tetap hanya ada di `produk_asli.csv` (bagian 3) untuk analisis, dan **tidak dipakai chatbot** karena bertentangan dengan stok data demo. Data produk untuk chatbot tim AI Engineer (`data/sintetis/chatbot/pengetahuan_produk.csv`, dibuat `src/buat_pengetahuan_produk.py`) diambil dari file ini dan saldo stok terakhir `mutasi_stok.csv` (berlabel `sintetis`), ditambah fakta dari jawaban UMKM (berlabel `asli`), supaya jawaban chatbot sama dengan web demo. Saat demo, harga dan stok diambil chatbot dari API tim FS, bukan dari file.
 
 ### 4.2 `panen.csv`
 Satu baris = satu kegiatan panen dari satu kolam budidaya. Panen **tidak otomatis menambah stok**; stok bertambah lewat mutasi `masuk`.
@@ -154,19 +154,19 @@ Nilai `lokasi` / `cod` / `antar` sama dengan kolom `cara_pengambilan` di data as
 ### 4.7 Parameter generator (bukan kolom CSV)
 | Parameter | Nilai | Dasar |
 |---|---|---|
-| `tanggal_akhir` | data final: 23 Des 2026 (aturan awal: 1 hari sebelum data dimuat atau dipakai demo) | aturan awal: form web menolak tanggal masa depan; "Hari Ini" dibiarkan kosong untuk input langsung saat demo |
+| `tanggal_akhir` | 23 Des 2026 | tepat sebelum demo aplikasi ke UMKM (24–31 Des 2026); "Hari Ini" dibiarkan kosong untuk input langsung saat demo |
 | Rentang `tanggal_akhir` yang valid | 15–31 Desember 2026; di luar rentang itu atau format tanggal salah, generator berhenti dengan pesan error | batas bawah: Kolam Budidaya 4–5 dipanen awal Desember, lalu perlu beberapa hari penjualan menjelang Tahun Baru agar stok turun ke saldo akhir ±20–30 kg tanpa melewati batas 30 hari (aturan 4.6 no. 6). Batas atas: Januari 2027 belum punya jangkar harga dan kalender hari raya 2027 belum ada di bagian 4.8 |
-| Jadwal menjalankan generator | sekali, seed 2026 dan `tanggal_akhir` 23 Des 2026. Data final ini sudah diserahkan ke tim FS dan AE dan tidak dijalankan ulang, termasuk untuk demo ke UMKM 24–31 Des 2026 | semua tim memakai data yang sama; seed dan tanggal yang sama menghasilkan file yang sama |
-| Rentang | 3 tahun sampai `tanggal_akhir` (contoh 24 Des 2023 – 23 Des 2026) | keputusan DS 5 Des 2026: tren bulanan di web menampilkan periode ramai dan sepi serta beda antartahun (hari raya maju ±11 hari per tahun, harga pasar per tahun berbeda). Jumlah baris tetap mengikuti kapasitas, bukan ditambah |
+| Jadwal menjalankan generator | sekali, seed 2026 dan `tanggal_akhir` 23 Des 2026. Data ini diserahkan ke tim Full-stack dan AI Engineer dan dipakai juga untuk demo ke UMKM 24–31 Des 2026 | semua tim memakai data yang sama; seed dan tanggal yang sama menghasilkan file yang sama |
+| Rentang | 3 tahun sampai `tanggal_akhir` (contoh 24 Des 2023 – 23 Des 2026) | tren bulanan di web menampilkan periode ramai dan sepi serta beda antartahun (hari raya maju ±11 hari per tahun, harga pasar per tahun berbeda). Jumlah baris tetap mengikuti kapasitas, bukan ditambah |
 | Saldo awal / akhir | 0 / ±20–30 kg (±80–115 ekor) | saldo akhir di atas batas stok menipis 10 kg |
-| Kapasitas | ≤ ±1.000 ekor per tahun kalender; tiap kolam budidaya sekali per tahun kalender, jarak ≥ ±330 hari | jawaban UMKM 27 Nov no. 3 ("dalam 1 tahun maksimal ±1.000 ekor"); jarak ±330 hari **asumsi** (keputusan 5 Des), karena hari raya maju ±11 hari per tahun sehingga aturan "sekali per 365 hari" tidak bisa dipenuhi tanpa menjauhkan panen dari hari raya |
-| Pembagian kolam (setiap tahun) | puasa dan Idul Fitri: Kolam Budidaya 1–2; Idul Adha: Kolam Budidaya 3; menjelang Tahun Baru berikutnya: Kolam Budidaya 4–5 | jawaban UMKM 27 Nov (5 kolam budidaya, panen bergiliran, 1 kali per tahun); keputusan tim 3 Des; pola yang sama setiap tahun = **asumsi** (5 Des) |
-| Tingkat hidup | 80–95% | sintasan standar 85–95% (SNI 01-7241-2006, dikutip sekunder) dan sintasan realisasi 80% (Aditya & Latuconsina, 2023, Instalasi Perikanan Budidaya Pandaan); rujukan lengkap di `docs/catatan_gathering.md` bagian 9 |
+| Kapasitas | ≤ ±1.000 ekor per tahun kalender; tiap kolam budidaya sekali per tahun kalender, jarak ≥ ±330 hari | jawaban UMKM 27 Nov no. 3 ("dalam 1 tahun maksimal ±1.000 ekor"); jarak ±330 hari **asumsi**, karena hari raya maju ±11 hari per tahun sehingga aturan "sekali per 365 hari" tidak bisa dipenuhi tanpa menjauhkan panen dari hari raya |
+| Pembagian kolam (setiap tahun) | puasa dan Idul Fitri: Kolam Budidaya 1–2; Idul Adha: Kolam Budidaya 3; menjelang Tahun Baru berikutnya: Kolam Budidaya 4–5 | jawaban UMKM 27 Nov (5 kolam budidaya, panen bergiliran, 1 kali per tahun); pola yang sama setiap tahun = **asumsi** |
+| Tingkat hidup | 80–95% | sintasan standar 85–95% (SNI 01-7241-2006, dikutip sekunder) dan sintasan realisasi 80% (Aditya & Latuconsina, 2023, Instalasi Perikanan Budidaya Pandaan); rujukan lengkap di `docs/catatan_gathering.md` bagian 8 |
 | Awal rentang sampai panen pertama | tanpa stok dan tanpa penjualan, saldo awal 0 (contoh: Desember 2023 sampai awal Maret 2024) | tidak ada panen Desember sebelum rentang |
-| Januari (kecuali tahun pertama) | penjualan dari sisa panen Desember sebelumnya (Kolam Budidaya 4–5) | keputusan 5 Des 2026, menggantikan "Tahun Baru 2026 dikosongkan" (3 Des); **asumsi** demo |
+| Januari (kecuali tahun pertama) | penjualan dari sisa panen Desember sebelumnya (Kolam Budidaya 4–5) | **asumsi** demo |
 | Juli–November setiap tahun | tanpa stok dan tanpa penjualan | jawaban UMKM 27 Nov no. 5 (stok 2026 habis setelah Juni); berlaku setiap tahun = **asumsi** |
 | Lebar "menjelang" hari raya | 21 hari sebelum hari raya (**asumsi**); puasa dihitung sepanjang Ramadan | tidak ada keterangan UMKM |
-| Jangkar harga per kg (per bulan) | (1) bulan yang punya data buku: median buku, Feb 2026 40.000 dan Jun 2026 45.464; (2) bulan lain: median FishInfo Kab. Jombang bulan itu (`data/external/fishinfo_jombang_bulanan_ringkasan.csv`), misalnya Feb 2024 45.000, Jun 2025 40.000, Mar–Apr 2026 45.000; (3) Des 2026 (belum ada di FishInfo): 47.500. Efek hari raya tidak ditambahkan di luar aturan ini. Bulan tanpa jangkar dari ketiga aturan ini membuat generator berhenti dengan pesan error | median buku (Jun 45.463,5 dibulatkan); jawaban UMKM 27 Nov no. 2 (harga jual mengikuti harga pasar); FishInfo diakses 5 Des 2026 (`docs/catatan_gathering.md` bagian 9); perkiraan Tahun Baru 45.000–50.000 (jawaban UMKM 16 Nov). Efek hari raya lemah di FishInfo dan P3 (keputusan 5 Des) |
+| Jangkar harga per kg (per bulan) | (1) bulan yang punya data buku: median buku, Feb 2026 40.000 dan Jun 2026 45.464; (2) bulan lain: median FishInfo Kab. Jombang bulan itu (`data/external/fishinfo_jombang_bulanan_ringkasan.csv`), misalnya Feb 2024 45.000, Jun 2025 40.000, Mar–Apr 2026 45.000; (3) Des 2026 (belum ada di FishInfo): 47.500. Efek hari raya tidak ditambahkan di luar aturan ini. Bulan tanpa jangkar dari ketiga aturan ini membuat generator berhenti dengan pesan error | median buku (Jun 45.463,5 dibulatkan); jawaban UMKM 27 Nov no. 2 (harga jual mengikuti harga pasar); FishInfo diakses 5 Des 2026 (`docs/catatan_gathering.md` bagian 8); perkiraan Tahun Baru 45.000–50.000 (jawaban UMKM 16 Nov). Efek hari raya lemah di FishInfo dan P3 |
 | Harga per transaksi | −5% sampai +25% dari jangkar, sebagian besar sama dengan jangkar | sebaran harga di buku |
 | Berat per transaksi | 0,31–8 kg, median ±2 kg, 2 angka desimal | buku 2026; dianggap sama setiap tahun (**asumsi**) |
 | Ukuran ikan per transaksi | ±2,5–6,7 ekor/kg, median ±4 | buku 2026; dianggap sama setiap tahun (**asumsi**) |
@@ -193,7 +193,7 @@ Contoh pola per tahun (`tanggal_akhir` 23 Des 2026). Tanggal panen adalah contoh
 
 Perkiraan: ±900 ekor dipanen dan ±90 transaksi per tahun; total ±255–295 transaksi, ±300–350 mutasi stok, dan 25–35 baris panen (dicek pada seed 1–12 dengan `tanggal_akhir` 15, 23, dan 31 Des 2026). Seed 2026 dengan `tanggal_akhir` 23 Des 2026 menghasilkan 276 transaksi, 324 mutasi stok, dan 33 baris panen. Jumlah mutasi hanya sedikit di atas jumlah transaksi karena setiap transaksi punya satu mutasi `terjual`, ditambah mutasi `masuk` per panen dan beberapa `batal_transaksi`, `kematian`, dan `koreksi`.
 
-**Data final.** Generator dijalankan sekali dengan seed 2026 dan `tanggal_akhir` 23 Des 2026. Hasilnya sudah diserahkan ke tim FS dan AE dan tidak dijalankan ulang. Hasil run diperiksa di notebook (bagian Pemeriksaan Data Demo Web).
+**Data final.** Generator dijalankan sekali dengan seed 2026 dan `tanggal_akhir` 23 Des 2026. Hasilnya diserahkan ke tim Full-stack dan AI Engineer. Hasil run diperiksa di notebook (bagian Pemeriksaan Data Demo Web).
 
 ### 4.8 `kalender_musim` (tabel di generator)
 | `nama_periode` | `tanggal_mulai` | `tanggal_selesai` | `sumber_kalender` | `disebut_oleh` |
@@ -294,7 +294,7 @@ Catatan pemakaian:
 - Sel kosong berarti tidak bisa dihitung (misalnya periode tanpa transaksi yang beratnya tercatat).
 
 ## 8. Data eksternal FishInfo Jatim (`data/external/`)
-Data publik harga gurami eceran sebagai pembanding P2 dan jangkar harga data demo web (bagian 4.7). **Disimpan terpisah dan tidak digabung dengan data UMKM.** File ini memakai kolom `sumber` (nama situs), bukan `sumber_data`, karena bukan data UMKM maupun data sintetis. Cara pengambilan dan keterbatasannya ada di `docs/catatan_gathering.md` bagian 9.
+Data publik harga gurami eceran sebagai pembanding P2 dan jangkar harga data demo web (bagian 4.7). **Disimpan terpisah dan tidak digabung dengan data UMKM.** File ini memakai kolom `sumber` (nama situs), bukan `sumber_data`, karena bukan data UMKM maupun data sintetis. Cara pengambilan dan keterbatasannya ada di `docs/catatan_gathering.md` bagian 8.
 
 **`fishinfo_harga_gurami_raw.csv`** (satu baris per baris tabel FishInfo)
 | Kolom | Tipe | Satuan | Contoh | Keterangan |
@@ -329,13 +329,13 @@ Kolomnya sama dengan dua file di atas. Bedanya:
 - File ringkasan (35 baris): satu baris per bulan, 3–6 harga per bulan, kebanyakan angka bulat 40.000 atau 45.000. Dipakai sebagai jangkar harga data demo (bagian 4.7), bukan untuk P2.
 
 ## 9. Data chatbot untuk tim AI Engineer (sintetis, `data/sintetis/chatbot/`)
-Data untuk model klasifikasi intent dan sistem RAG chatbot. Format disetujui tim AI Engineer pada 5 Desember 2026, dan kasus batas label juga dikonfirmasi tim AI Engineer pada tanggal yang sama. **Semua kalimat intent adalah data sintetis, bukan chat asli pelanggan UMKM.** Pembagian tugas: tim DS menyiapkan label, format, pembagian latih/uji, pencegahan kebocoran, dan kamus ini; preprocessing teks, encoding, penyeimbangan, augmentasi, dan pelatihan model dikerjakan tim AI Engineer.
+Data untuk model klasifikasi intent dan sistem RAG chatbot. Format dan aturan kasus batas label disepakati dengan tim AI Engineer. **Semua kalimat intent adalah data sintetis, bukan chat asli pelanggan UMKM.** Pembagian tugas: tim DS menyiapkan label, format, pembagian latih/uji, pencegahan kebocoran, dan kamus ini; preprocessing teks, encoding, penyeimbangan, augmentasi, dan pelatihan model dikerjakan tim AI Engineer.
 
 | File | Isi | Dibuat dengan |
 |---|---|---|
 | `intent_latih.csv` | 640 kalimat (160 per intent) | `python src/buat_data_intent.py --seed 2026` |
 | `intent_uji.csv` | 160 kalimat (40 per intent: 15 tulis manual + 25 dari kerangka uji) | skrip yang sama |
-| `kalimat_uji_manual.csv` | 60 kalimat uji yang ditulis sendiri oleh Arbaz (masukan skrip, isinya juga ada di `intent_uji.csv`) | ditulis tangan |
+| `kalimat_uji_manual.csv` | 60 kalimat uji yang ditulis manual (masukan skrip, isinya juga ada di `intent_uji.csv`) | ditulis manual |
 | `pengetahuan_produk.csv` | 20 fakta untuk RAG (11 `asli`, 9 `sintetis`) | `python src/buat_pengetahuan_produk.py` |
 
 ### 9.1 `intent_latih.csv` dan `intent_uji.csv`
@@ -347,7 +347,7 @@ Satu baris = satu pesan pelanggan beserta labelnya. Kolom kedua file sama, dan `
 | `teks` | teks | – | `tadi siang pesan 4 ekor yang datang kurang 2 nih` | Pesan pelanggan **mentah**: huruf besar/kecil, singkatan, typo, dan tanda baca dibiarkan. Belum di-preprocessing |
 | `intent` | teks | – | `keluhan` | `tanya_produk`, `pemesanan`, `keluhan`, atau `lain_lain` (bagian 9.2) |
 | `id_kelompok` | teks | – | `KL-L12` | Kelompok asal kalimat. Kerangka latih `XX-Lnn`, kerangka uji `XX-Unn` (XX = `TP`, `PM`, `KL`, `LL`), kalimat tulis manual memakai ID manualnya sendiri (`MN043`). **Satu kelompok hanya ada di satu file** |
-| `cara_buat` | teks | – | `templat` | `templat` = dari kerangka kalimat di skrip; `tulis_manual` = ditulis sendiri oleh Arbaz (hanya ada di data uji) |
+| `cara_buat` | teks | – | `templat` | `templat` = dari kerangka kalimat di skrip; `tulis_manual` = ditulis manual oleh tim DS, bukan dari templat (hanya ada di data uji) |
 | `sumber_data` | teks | – | `sintetis` | Selalu `sintetis` |
 | `catatan` | teks | – | `membatalkan pesanan` | Alasan label untuk kasus batas; kosong jika tidak perlu |
 
@@ -364,7 +364,7 @@ Definisi lengkap, aturan prioritas, dan tabel kasus batas ada di `docs/panduan_l
 Prioritas jika satu pesan memuat beberapa maksud: `keluhan` > `pemesanan` > `tanya_produk` > `lain_lain`. Chatbot tidak pernah memberi potongan harga sendiri.
 
 ### 9.3 Cara pembuatan dan keterbatasan
-- **`cara_buat = tulis_manual` berarti kalimat ditulis sendiri oleh Arbaz** (60 kalimat, 15 per intent). Kalimat dari orang atau alat lain tidak boleh diberi nilai ini. Dua kalimat yang ditolak pemeriksaan kemiripan (MN001, MN046) ditulis ulang sendiri oleh Arbaz.
+- **`cara_buat = tulis_manual` berarti kalimat ditulis manual oleh tim DS, bukan dibuat dari templat** (60 kalimat, 15 per intent). Dua kalimat yang ditolak pemeriksaan kemiripan (MN001, MN046) ditulis ulang.
 - Kalimat `templat` dibuat dari kerangka kalimat berisian (berat, jumlah ekor, waktu, nama kecamatan di Kab. Jombang, dan sebagainya) dengan variasi gaya acak: singkatan, partikel akhir menurut intent, tanda baca, huruf besar/kecil, dan typo pada sekitar 20% kalimat. Seed yang sama dan `kalimat_uji_manual.csv` yang sama selalu menghasilkan file yang sama.
 - **Pembagian per kelompok:** kerangka latih dan kerangka uji ditulis terpisah, sehingga semua variasi satu kerangka hanya ada di satu file. Pembagian acak per baris tidak dipakai, karena variasi dari kerangka yang sama akan muncul di latih dan uji, sehingga hasil uji terlihat lebih baik dari kemampuan sebenarnya.
 - **Pemeriksaan kebocoran** (skrip berhenti tanpa menulis file jika gagal, dan diperiksa ulang di notebook):

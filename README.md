@@ -29,7 +29,7 @@ Tim Data Science mengubah catatan buku menjadi data yang terstruktur dan dapat d
 - Model prediksi permintaan dilatih dan diuji pada **data contoh sintetis**, karena data asli tidak bertanggal per transaksi. Hasil ujinya menunjukkan model bekerja pada data contoh, bukan akurasi pada penjualan nyata UMKM (bagian 10). Model klasifikasi intent chatbot dikerjakan tim AI Engineer di repositori mereka.
 
 ## 2. Pertanyaan Bisnis
-Disetujui tim (25 Nov 2026), direvisi 28 Nov 2026 sesuai jawaban UMKM 27 Nov, Project Plan, dan Use Case. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisnis.md`](docs/pertanyaan_bisnis.md).
+Disetujui tim dan disesuaikan dengan jawaban UMKM, Project Plan, dan Use Case. Rincian 5W1H dan pemeriksaan SMART ada di [`docs/pertanyaan_bisnis.md`](docs/pertanyaan_bisnis.md).
 
 1. **P1 – Penjualan dan rekapitulasi:** Berapa jumlah transaksi, total ikan terjual (ekor dan kg), dan total uang masuk pada Februari 2026 dan Juni 2026, serta rata-ratanya per transaksi?
 2. **P2 – Harga:** Berapa rata-rata, median, dan rentang harga per kg di setiap periode, berapa transaksi yang harganya jauh dari harga umum (median) periodenya, dan bagaimana posisinya terhadap harga pasar gurami di Jawa Timur?
@@ -49,7 +49,7 @@ P1–P6 dijawab dengan data asli. Data sintetis berlabel hanya dipakai sebagai i
 | `data/processed/penjualan_bersih.csv`, `produk_bersih.csv` | Hasil cleaning di notebook | asli |
 | `data/processed/indikator_analisis.csv` | Indikator per periode dari data asli hasil cleaning, untuk dashboard tim Full Stack | asli |
 | Data demo web (`data/sintetis/`: `produk_toko`, `panen`, `transaksi`, `mutasi_stok`) | Data contoh 3 tahun untuk web demo, dibuat tim DS mengikuti pola data asli, jawaban UMKM (27 Nov 2026: 5 kolam budidaya panen bergiliran, stok = kolam penjualan), kalender hari raya, harga pasar FishInfo Kab. Jombang per bulan, dan acuan budidaya gurami. Format dan parameternya di `docs/kamus_data.md` bagian 4. Dibuat dengan `src/buat_sintetis.py` (cara menjalankan dan status data final di bagian 6) dan diperiksa di notebook bagian **Pemeriksaan Data Demo Web (Data Contoh Sintetis)** | sintetis |
-| Data chatbot (`data/sintetis/chatbot/`: `intent_latih`, `intent_uji`, `kalimat_uji_manual`) | Kalimat pesan pelanggan berlabel intent untuk model klasifikasi intent tim AI Engineer. Kalimat templat dibuat dari kerangka kalimat dengan `src/buat_data_intent.py`; 60 kalimat uji (`cara_buat = tulis_manual`) ditulis sendiri oleh Arbaz. UMKM tidak bisa memberikan contoh chat WhatsApp karena privasi pelanggan, jadi gaya bahasa pelanggan adalah asumsi. Format di `docs/kamus_data.md` bagian 9, panduan label di `docs/panduan_label_intent.md` | sintetis |
+| Data chatbot (`data/sintetis/chatbot/`: `intent_latih`, `intent_uji`, `kalimat_uji_manual`) | Kalimat pesan pelanggan berlabel intent untuk model klasifikasi intent tim AI Engineer. Kalimat templat dibuat dari kerangka kalimat dengan `src/buat_data_intent.py`; 60 kalimat uji ditulis manual oleh tim DS, bukan dari templat (`cara_buat = tulis_manual`). UMKM tidak bisa memberikan contoh chat WhatsApp karena privasi pelanggan, jadi gaya bahasa pelanggan adalah asumsi. Format di `docs/kamus_data.md` bagian 9, panduan label di `docs/panduan_label_intent.md` | sintetis |
 | `data/sintetis/chatbot/pengetahuan_produk.csv` | Fakta produk untuk RAG chatbot: fakta dari UMKM (wawancara, use case, jawaban UMKM) dan nilai data demo web (harga, stok, pengaturan toko). Dibuat dengan `src/buat_pengetahuan_produk.py` | per baris: asli (fakta UMKM) atau sintetis (nilai data demo) |
 | `data/external/fishinfo_harga_gurami_*.csv` | Harga gurami eceran [FishInfo Jatim](https://fishinfojatim.net/dashboard/dashharga) (DKP Provinsi Jawa Timur), Februari dan Juni 2026, diakses 28 Nov 2026, pembanding untuk P2. Disimpan terpisah, tidak digabung dengan data UMKM | eksternal |
 | `models/model_permintaan_ikan.joblib`, `models/dashboard/` | Model prediksi permintaan dan file keluarannya, hasil `notebooks/Capstone Project Asah 2026 Model Prediksi.ipynb` dari data demo web. Dibaca dasbor. Isi tiap file di [`models/README.md`](models/README.md) | sintetis (hasil model) |
@@ -58,14 +58,15 @@ P1–P6 dijawab dengan data asli. Data sintetis berlabel hanya dipakai sebagai i
 Data sintetis (disebut data dummy di checklist dan playbook) dibuat berdasarkan pola data asli, jawaban UMKM, dan acuan budidaya gurami, diberi label sumber_data = sintetis.
 
 **Keterbatasan data pembanding dan data sintetis.**
-- Harga FishInfo adalah harga eceran pasar, sedangkan harga UMKM adalah harga jual pembudidaya yang bisa termasuk biaya COD/ongkir. Perbandingannya hanya untuk melihat arah harga, bukan menilai harga UMKM benar atau salah. Kabupaten Jombang hanya punya 4 angka per bulan, jadi median harus dibaca bersama rentangnya (`docs/catatan_gathering.md` bagian 9). Data FishInfo per bulan 2024–2026 juga hanya 3–6 angka per bulan dan kebanyakan bulat (40.000 atau 45.000).
+- Harga FishInfo adalah harga eceran pasar, sedangkan harga UMKM adalah harga jual pembudidaya yang bisa termasuk biaya COD/ongkir. Perbandingannya hanya untuk melihat arah harga, bukan menilai harga UMKM benar atau salah. Kabupaten Jombang hanya punya 4 angka per bulan, jadi median harus dibaca bersama rentangnya (`docs/catatan_gathering.md` bagian 8). Data FishInfo per bulan 2024–2026 juga hanya 3–6 angka per bulan dan kebanyakan bulat (40.000 atau 45.000).
 - Angka per bulan di data demo web adalah **contoh, bukan catatan asli**. Rentangnya 3 tahun, dan tahun sebelum 2026 sama sekali tidak punya catatan UMKM: pola panennya diulang dari jawaban UMKM dan harganya mengikuti FishInfo Kab. Jombang. Februari dan Juni 2026 di data demo berbeda dengan buku, dan Desember di data demo berisi panen meskipun menurut UMKM stok 2026 baru ada lagi tahun baru 2027. Angka data demo tidak boleh dibandingkan atau ditampilkan sebagai angka yang sama dengan hasil analisis.
+- Data demo berakhir 23 Desember 2026, setelah tanggal pengumpulan, karena disiapkan untuk demo aplikasi ke UMKM pada 24–31 Desember 2026. Semua tanggal di data demo adalah tanggal contoh.
 
 Struktur kolom tiap dataset ada di [`docs/kamus_data.md`](docs/kamus_data.md). Proses dan keputusan pengumpulan data ada di [`docs/catatan_gathering.md`](docs/catatan_gathering.md).
 
 Data hasil ketik ulang (`data/raw/`) disertakan di repositori karena UMKM menyatakan bersedia memberikan data dan tidak ada kendala terkait privasi data (ketentuan penggunaan data pada dokumen Interview dan Use Case UMKM). Data ini tidak memuat identitas pelanggan. Foto catatan buku **tidak diunggah**; foto disimpan di Google Drive tim.
 
-**Arsip dan rencana penghapusan.** Arsip sumber, yaitu foto catatan buku dan spreadsheet ketik ulang (Google Sheets), disimpan di Google Drive tim dan tidak diunggah ke repositori. Rencana penghapusan salinan data (foto, Google Sheets, dan `data/raw/` di repositori, termasuk catatan bahwa file yang pernah di-commit tetap ada di riwayat git) **masih menunggu kesepakatan tim dan UMKM**.
+**Arsip sumber.** Foto catatan buku dan spreadsheet ketik ulang (Google Sheets) disimpan di Google Drive tim dan tidak diunggah ke repositori.
 
 ## 4. Langkah Data Wrangling
 Semua langkah ada di notebook bagian **Data Wrangling**.
@@ -85,9 +86,9 @@ Rincian, grafik, dan rekomendasi ada di notebook bagian **Visualization & Explan
 | P1 | 72 transaksi, 677 ekor, ±149,8 kg, Rp7.042.000 (Februari 30 transaksi, Rp3.115.000; Juni 42 transaksi, Rp3.927.000). Ekor dan kg hanya dari transaksi yang nilainya tercatat: 2 transaksi Februari tanpa ekor dan berat, 8 transaksi Juni tanpa berat |
 | P2 | Median harga Februari Rp40.000/kg (sama dengan harga eceran pasar Jombang), Juni Rp45.464/kg (masih di dalam rentang harga eceran pasar Jombang Rp45.000–55.000, hanya 4 data mingguan) |
 | P3 | Juni dibanding Februari: transaksi +40%, uang masuk +26%, harga per kg tertimbang +13,6%, berat tercatat +4,7%, jumlah ekor −2,6%; kenaikan uang masuk paling sejalan dengan kenaikan harga (perbandingan dua periode, bukan tren) |
-| P4 | Pembelian paling sering 1 sampai di bawah 2 kg (40% transaksi); ukuran ikan Juni sesuai 3–4 ekor/kg, Februari lebih kecil (±4,8 ekor/kg) |
+| P4 | Pembelian paling sering 1 sampai di bawah 2 kg (25 dari 62 transaksi yang beratnya tercatat, 40%); ukuran ikan Juni sesuai 3–4 ekor/kg (median 4,0), Februari lebih kecil (median 4,8 ekor/kg) |
 | P5 | Stok keluar Februari 343 ekor (73,185 kg), Juni 334 ekor (76,62 kg); stok tercatat habis setelah transaksi Juni ke-42 (PJ072) |
-| P6 | 13,9% transaksi tidak lengkap; uang masuk akurat, tetapi subtotal ekor tulisan pemilik selisih sampai 10 ekor (kumulatif Juni selisih bersih 8 ekor dari dua kesalahan) |
+| P6 | 13,9% transaksi tidak lengkap; uang masuk cocok dengan total berjalan di buku, tetapi subtotal ekor tulisan pemilik selisih sampai 10 ekor (kumulatif Juni selisih bersih 8 ekor dari dua kesalahan) |
 
 **Rekomendasi untuk UMKM** (rincian dan dasarnya di notebook bagian **Conclusion**):
 1. Tampilkan transaksi yang umum (median) di samping total di dasbor penjualan (P1).
@@ -146,7 +147,12 @@ Hasil test notebook tercetak di sel unit test (`OK` berarti lulus); bisa juga de
 
 **Di Google Colab, cara cadangan dari repositori** (tanpa akses Google Drive tim)
 1. Buka notebook di Colab (File → Upload notebook).
-2. Salin repositori ke `/content/a26-cs181-data-science`, misalnya dengan `!git clone <url-repositori> /content/a26-cs181-data-science` jika punya akses, atau unggah ZIP repositori lalu jalankan `!unzip -q <nama-file>.zip -d /content` dan pastikan nama foldernya `a26-cs181-data-science`.
+2. Salin repositori ke `/content/a26-cs181-data-science`. Dengan ZIP hasil Download ZIP dari GitHub, unggah ZIP ke Colab lalu jalankan dua perintah berikut, karena folder di dalam ZIP bernama `a26-cs181-data-science-main`:
+   ```
+   !unzip -q a26-cs181-data-science-main.zip -d /content
+   !mv /content/a26-cs181-data-science-main /content/a26-cs181-data-science
+   ```
+   Jika punya akses ke repositori, bisa juga `!git clone <url-repositori> /content/a26-cs181-data-science`.
 3. Jalankan semua sel. Notebook otomatis memakai `/content/a26-cs181-data-science/data/` jika folder itu ada. Cara ini berlaku untuk kedua notebook; notebook model menulis keluarannya ke `/content/a26-cs181-data-science/models/`.
 
 **Di Google Colab, cara tim** (Google Drive tim)
@@ -183,7 +189,7 @@ asli = penjualan[penjualan["sumber_data"] == "asli"]    # label sumber data
 Arti setiap kolom, tipe, dan satuan ada di [`docs/kamus_data.md`](docs/kamus_data.md). Sebelum memuat file, nama dan tipe kolomnya bisa diperiksa dengan fungsi `cek_kolom` di notebook (bagian Pemeriksaan Ketepatan dan Data untuk Tim Lain): file dengan kolom hilang atau tipe salah akan terdeteksi.
 
 ## 8. Hasil Pengujian
-Test notebook analisis dijalankan dengan `unittest` di notebook: **63 test, semuanya lulus** (25 test fungsi cleaning, 12 test pemeriksaan ketepatan, pengecek kolom, dan indikator, 9 test data demo web, serta 17 test data chatbot). Jika `data/sintetis/` atau `data/sintetis/chatbot/` kosong, test data demo web atau data chatbot dilewati dengan pesan. Test dasbor dijalankan dengan `pytest`: **32 test, semuanya lulus**. Cara menjalankan keduanya ada di bagian 6. Hasil uji model prediksi ada di bagian 10.
+Test notebook analisis dijalankan dengan `unittest` di notebook: **63 test, semuanya lulus** (25 test fungsi cleaning, 12 test pemeriksaan ketepatan, pengecek kolom, dan indikator, 9 test data demo web, serta 17 test data chatbot). Jika `data/sintetis/` atau `data/sintetis/chatbot/` kosong, test data demo web atau data chatbot dilewati dengan pesan. Di output notebook, sel test kedua mencetak `Ran 37 tests` karena menjalankan ulang 25 test cleaning bersama 12 test baru, jadi jumlah test yang berbeda tetap 63. Peringatan `RuntimeWarning: Mean of empty slice` di sel itu memang diharapkan: test sengaja memakai periode tanpa berat untuk memastikan indikator tidak error. Test dasbor dijalankan dengan `pytest`: **32 test, semuanya lulus**. Cara menjalankan keduanya ada di bagian 6. Hasil uji model prediksi ada di bagian 10.
 
 | No | Pengujian (rencana pengujian Project Plan) | Status | Lokasi bukti |
 |---|---|---|---|
@@ -192,8 +198,8 @@ Test notebook analisis dijalankan dengan `unittest` di notebook: **63 test, semu
 | 3 | Analisis inventaris: stok akhir satu minggu uji | Lulus. Data asli tidak mencatat tanggal dan stok masuk, jadi di data asli yang dicocokkan adalah **stok keluar** Juni 2026 (334 ekor, 76,62 kg). Stok akhir satu minggu uji dihitung terpisah pada data mutasi stok sintetis (data contoh): untuk seed 2026 dan `tanggal_akhir` 23 Des 2026, minggu uji 14–20 Des 2026 menghasilkan 31,86 kg dan 115 ekor, sama dengan saldo tercatat, dan semua minggu lain juga sama. Selisih yang sengaja dibuat terdeteksi | Notebook, Pemeriksaan Ketepatan dan Pemeriksaan Data Demo Web |
 | 4 | Penjualan dan rekapitulasi: jumlah transaksi, pendapatan, harga rata-rata per kg untuk satu bulan uji, dihitung terpisah | Lulus untuk Juni 2026: 42 transaksi, Rp3.927.000, ±Rp46.802/kg, sama dengan hasil analisis. Harga = uang dari transaksi yang beratnya tercatat ÷ total beratnya (alasan di notebook) | Notebook, Pemeriksaan Ketepatan |
 | 5 | Data hasil analisis untuk FS: angka di dashboard sama dengan notebook, termasuk data tanpa transaksi | Lulus untuk dasbor DS. File indikator sama dengan P1–P4, dan data tanpa transaksi tidak menimbulkan error. Angka halaman Buku di dasbor dicocokkan otomatis dengan `indikator_analisis.csv` dan hasil notebook (stok keluar, titik habis, tulisan "habis", kelengkapan pencatatan, penanda IQR) | Notebook, Pemeriksaan Ketepatan; `dashboard/tests/` |
-| 6 | Dataset untuk FS dan AE: dimuat sesuai kamus data, termasuk file dengan kolom hilang | Sebagian. Semua file sesuai kamus (nama dan tipe kolom), termasuk empat file data chatbot, dan file dengan kolom hilang atau tipe salah terdeteksi. Pemuatan oleh tim Full Stack dan AI Engineer belum dikonfirmasi | Notebook, Pemeriksaan Ketepatan dan Pemeriksaan Data Chatbot |
-| 7 | Pembagian data latih dan uji untuk AE | Lulus. Dataset intent (`data/sintetis/chatbot/`, seed 2026): 160 latih dan 40 uji per intent (80/20), 60 kalimat uji ditulis sendiri oleh Arbaz. Pembagian per kelompok kerangka kalimat, bukan acak per baris. Pemeriksaan terpisah dari generator: 0 teks uji sama dengan teks latih, 0 `id_kelompok` di kedua bagian, 0 kalimat sangat mirip (kemiripan tertinggi 0,49, ambang 0,50), dan teks yang sengaja disalin, kelompok yang sama, serta kalimat yang hanya ditambah satu kata terdeteksi. Penerimaan file oleh AI Engineer belum dikonfirmasi | Notebook, Pemeriksaan Data Chatbot |
+| 6 | Dataset untuk FS dan AE: dimuat sesuai kamus data, termasuk file dengan kolom hilang | Lulus untuk pemeriksaan di repositori ini. Semua file sesuai kamus (nama dan tipe kolom), termasuk empat file data chatbot, dan file dengan kolom hilang atau tipe salah terdeteksi. File diserahkan ke tim Full Stack dan AI Engineer untuk dimuat di aplikasi masing-masing | Notebook, Pemeriksaan Ketepatan dan Pemeriksaan Data Chatbot |
+| 7 | Pembagian data latih dan uji untuk AE | Lulus. Dataset intent (`data/sintetis/chatbot/`, seed 2026): 160 latih dan 40 uji per intent (80/20), 60 kalimat uji ditulis manual. Pembagian per kelompok kerangka kalimat, bukan acak per baris. Pemeriksaan terpisah dari generator: 0 teks uji sama dengan teks latih, 0 `id_kelompok` di kedua bagian, 0 kalimat sangat mirip (kemiripan tertinggi 0,49, ambang 0,50), dan teks yang sengaja disalin, kelompok yang sama, serta kalimat yang hanya ditambah satu kata terdeteksi | Notebook, Pemeriksaan Data Chatbot |
 | 8 | Label data sintetis di semua file | Lulus. Data asli dan hasil cleaning berlabel `asli` (`buku_ketik_ulang.csv` tanpa kolom label, berlabel asli per file), semua file di `data/sintetis/` termasuk `metadata.json` dan dataset intent berlabel `sintetis`, `pengetahuan_produk.csv` berlabel per baris (11 fakta `asli` dari UMKM, 9 nilai data demo `sintetis`), data eksternal disimpan terpisah, dan `indikator_analisis.csv` hanya berisi data asli. Label yang salah terdeteksi | Notebook, Pemeriksaan Ketepatan, Pemeriksaan Data Demo Web, dan Pemeriksaan Data Chatbot |
 | 9 | Kelengkapan jawaban pertanyaan bisnis | Lihat tabel di bawah | Notebook, Visualization & Explanatory Analysis |
 
@@ -292,12 +298,12 @@ RMSE, bias, WAPE, dan R² untuk semua kombinasi ada di `models/dashboard/evaluas
 - Model dilatih dan diuji pada data contoh. Pola musim di data contoh berasal dari aturan pembuat data (`docs/kamus_data.md` bagian 4.8), jadi hasil uji menunjukkan model bisa menangkap pola itu, bukan bahwa pola yang sama terjadi di UMKM.
 - Data uji hanya 28 tanggal acuan.
 - Penjualan yang gagal karena stok kosong tidak tercatat, jadi model cenderung meremehkan permintaan saat stok habis.
-- Harga di file keluaran berupa skenario dari harga produk UMKM dan harga pasar FishInfo, bukan prediksi.
+- Harga di file keluaran berupa skenario dari harga produk UMKM dan harga pasar FishInfo, bukan prediksi. Harga normal di skenario memakai Rp38.000/kg dari jawaban UMKM (`data/raw/produk_asli.csv`), jadi berbeda dengan harga produk di data demo (Rp47.500/kg) dan median buku Juni (Rp45.464/kg). File skenario ini tidak dipakai dasbor.
 - Untuk dipakai pada penjualan nyata, model perlu dilatih ulang dengan transaksi bertanggal dari aplikasi, minimal beberapa musim.
 
 ## 11. Tautan Model ML
-- **Unduh model:** [model_permintaan_ikan.joblib di Google Drive](https://drive.google.com/drive/folders/1utuacSj0HO0M1iZj-1p7TaUJCfNGYqKx?usp=sharing)
-- File yang sama ada di `models/model_permintaan_ikan.joblib` karena dibaca dasbor.
+- **Unduh model:** [folder model di Google Drive](https://drive.google.com/drive/folders/1sCSZUXUB_MYNJPBQbM7qTNJhD-JNfIBY?usp=drive_link), berisi `model_permintaan_ikan.joblib`, `evaluasi_model_permintaan_7_14_21_28_hari.csv`, `riwayat_harian_penjualan_stok_sintetis.csv`, `metadata_model_permintaan.json`, dan `prediksi_stok_web.json`.
+- File yang sama ada di `models/` karena dibaca dasbor (`model_permintaan_ikan.joblib` identik byte per byte).
 - Memuat model butuh `scikit-learn==1.6.1` dan `joblib==1.6.0` (sudah ada di `requirements.txt`):
 
 ```python

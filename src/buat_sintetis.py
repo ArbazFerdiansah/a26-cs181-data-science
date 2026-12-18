@@ -61,7 +61,7 @@ JUMLAH_KOLAM = 5
 EKOR_PER_KOLAM = 200                 # jawaban UMKM 27 Nov no. 3
 TINGKAT_HIDUP = (0.80, 0.95)         # SNI 01-7241-2006 (sekunder); Aditya & Latuconsina 2023
 KAPASITAS_EKOR_PER_TAHUN = 1000      # jawaban UMKM 27 Nov no. 3
-JARAK_MIN_PANEN_HARI = 330           # asumsi (keputusan 5 Des)
+JARAK_MIN_PANEN_HARI = 330           # asumsi
 BARIS_PANEN_PER_SIKLUS = (1, 3)
 LAMA_SIKLUS_MAKS_HARI = 7            # baris panen satu siklus berjarak paling lama 7 hari (asumsi)
 

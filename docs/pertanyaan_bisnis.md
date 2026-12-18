@@ -1,6 +1,6 @@
 # Pertanyaan Bisnis – Data Science A26-CS181
 
-> Status: **Disetujui tim (25 Nov 2026), direvisi 28 Nov 2026 sesuai jawaban UMKM 27 Nov, Project Plan, dan Use Case.**
+> Status: **Disetujui tim dan disesuaikan dengan jawaban UMKM, Project Plan, dan Use Case.**
 
 ## Dasar penyusunan
 - **Cakupan Project Plan:** inventaris (stok dan perubahannya akibat transaksi), penjualan dan rekapitulasi, serta tren antarperiode, termasuk menjelang Idul Fitri.

@@ -2,7 +2,7 @@
 Membuat dataset teks intent (data sintetis) untuk model klasifikasi intent
 chatbot tim AI Engineer.
 
-Format disetujui tim AI Engineer (5 Des 2026); panduan label di
+Format disepakati dengan tim AI Engineer; panduan label di
 docs/panduan_label_intent.md.
 - 4 intent: tanya_produk, pemesanan, keluhan, lain_lain
 - Kolom: id_teks, teks, intent, id_kelompok, cara_buat, sumber_data, catatan
@@ -10,7 +10,7 @@ docs/panduan_label_intent.md.
 - Pembagian per kelompok (kerangka kalimat): kerangka latih dan kerangka uji
   ditulis terpisah, jadi satu kerangka beserta semua variasinya hanya ada di
   satu bagian. Data uji = kalimat tulis manual (kalimat_uji_manual.csv,
-  cara_buat = tulis_manual = ditulis sendiri oleh Arbaz) ditambah kalimat dari
+  cara_buat = tulis_manual = ditulis manual) ditambah kalimat dari
   kerangka uji sampai 40 per intent.
 - Teks diserahkan mentah (huruf kecil, singkatan, dan typo dibiarkan).
   Preprocessing teks dikerjakan tim AI Engineer.

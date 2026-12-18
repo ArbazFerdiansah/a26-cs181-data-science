@@ -4,7 +4,7 @@ Membuat data pengetahuan produk untuk sistem RAG chatbot tim AI Engineer.
 Satu baris = satu fakta. Kolom: id_info, topik, teks, nilai, satuan, jenis,
 sumber_data, ref_sumber, tanggal_update.
 
-Sumber (keputusan 5 Des 2026, chatbot harus sama dengan web demo):
+Sumber (supaya jawaban chatbot sama dengan web demo):
 - Nilai pengaturan web demo dari data/sintetis/produk_toko.csv dan saldo stok
   terakhir data/sintetis/mutasi_stok.csv -> sumber_data = "sintetis".
 - Fakta dari jawaban UMKM (16 Nov, 27 Nov, dan 5 Des 2026) dan wawancara/use
